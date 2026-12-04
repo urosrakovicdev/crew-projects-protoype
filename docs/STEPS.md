@@ -1,0 +1,82 @@
+# Prototype plan: task table
+
+**Goal:** make adding, editing and managing a project's phase/task table as fast as possible for accountants: few clicks, keyboard-first, Excel-like, and forgiving (undo instead of "Are you sure?" dialogs).
+
+Status: ✅ done · 🚧 in progress · ⬜ not started
+
+| # | Step | Status |
+|---|------|--------|
+| 0 | Project setup + table from Figma with mock data | ✅ |
+| 1 | Data store + undo/redo + sticky header | ✅ |
+| 2 | Excel-style keyboard navigation | ✅ |
+| 3 | Inline editing (type-to-edit, autocomplete, time and date input) | ⬜ next |
+| 4 | Right-click menu + inserting rows between rows | ⬜ |
+| 5 | Bulk selection + floating action bar + undo toast | ⬜ |
+| 6 | Drag & drop (within and between phases) | ⬜ |
+| 7 | Extras: copy and paste (incl. from Excel), fill down | ⬜ |
+
+---
+
+## 0. Setup ✅
+- Vite + React 19 + TypeScript + Tailwind v4 + shadcn/ui (on Base UI).
+- Table built from Figma node `11333-73394`: 8 phases and 136 tasks of mock data, plus design tokens (colours, Inter font).
+- Phase header values (status, total hours, total price, first date, last deadline) are calculated from the tasks.
+
+## 1. Data store + undo/redo ✅
+- **Zustand** holds the project. **Immer** records every change as *patches* (a forward and a reverse list).
+- One user action = one undo step (e.g. changing the status of 20 rows undoes in one go).
+- Undo/redo selects the changed cell and expands its phase if it was collapsed.
+- **Rate per role:** EUR/h and price aren't stored. Price = hours × role rate. Exact rates were derived from the design, so every total matches to the cent.
+- **API hook:** every change, undo and redo passes through `src/features/task-table/sync.ts` (it only logs `[api] …` to the console for now).
+- Sticky column header and sticky phase rows. The header is provisional; the real design (Figma `11270-55009`) comes later.
+
+## 2. Keyboard navigation ✅
+- Selected cell like in Excel; arrows, Tab, Home/End, PageUp/PageDown, Ctrl+↑/↓ between phases.
+- Collapse or expand phases from the keyboard.
+- Temporary shortcuts to insert, delete and move tasks (so undo can be tested before editing exists).
+- See `INTERACTIONS.md` for the full key list.
+
+## 3. Inline editing ⬜
+- Typing on a selected cell starts editing (replaces the value, like Excel); Enter/F2 edits the existing value.
+- Enter saves and moves down, Tab saves and moves right, Esc cancels. Enter on the last task of a phase adds a new task.
+- **Role and status:** autocomplete dropdown filtered as you type (Base UI Combobox). Picking a role sets EUR/h and price.
+- **Time:** 15-minute steps. `2` → 02:00, `1,5` → 01:30, `1:30`/`1h30`/`90m` → 01:30, `2:13` → **02:15** (rounded), plain number = hours, empty or `-` = no estimate. Alt+↑/↓ = ±15 min.
+- **Dates:** `27`, `27.10`, `27/10`, `27.10.25`, `27 okt`/`27 oct`, `+2` (relative), `d`/`danas` = today; Alt+↓ opens a calendar.
+- Invalid input keeps the cell in edit mode with a red outline; nothing is lost.
+- Phase names editable the same way.
+
+## 4. Context menu + insert between rows ⬜
+- Right-click a task: insert above/below, duplicate, change status ▸, move to phase ▸, delete.
+- Right-click a phase: add task, rename, collapse all / expand all, delete phase.
+- Hover the line between two rows → ➕ to insert there.
+
+## 5. Bulk selection ⬜
+- Click the row number to select; Shift+click range; Ctrl+click toggle; Space from the keyboard.
+- Floating bar: change status, delete, (later: change role, shift dates).
+- Deleting shows an "Undo" toast instead of a confirmation dialog.
+
+## 6. Drag & drop ⬜
+- dnd-kit. Drag by the ≡ handle, within a phase and between phases; also works for multiple selected rows.
+- Keyboard alternative already exists (Alt+Shift+↑/↓).
+
+## 7. Extras ⬜
+- Copy/paste cells and rows; paste rows from Excel (tab-separated).
+- Fill down (Ctrl+D).
+
+---
+
+## Decisions log
+| Date | Decision |
+|------|----------|
+| 2026-12-04 | Custom grid logic + shadcn/Base UI for popups; no data-grid library |
+| 2026-12-04 | Zustand + Immer patches for state and undo/redo |
+| 2026-12-04 | Rate is per role; price = hours × rate |
+| 2026-12-04 | Tasks can be dragged between phases |
+| 2026-12-04 | Time in 15-min steps; typed values round to nearest 15; plain numbers are hours |
+| 2026-12-04 | Free-typed dates and times, calendar only as a fallback |
+| 2026-12-04 | Header design deferred; provisional header for now |
+
+## Notes for the real API (later)
+- Use client-generated IDs (UUIDs) so new rows can be referenced before the server responds.
+- Send semantic operations ("insert task X at position 3"), not raw patches: inserting a row currently produces one patch per shifted row. Fractional ordering keys would make inserts and moves a single-row update.
+- Undo is sent as a normal change. Requests go through an ordered queue; a rejected change is rolled back with a toast.

@@ -1,0 +1,218 @@
+import { applyPatches, enablePatches, produceWithPatches, type Draft, type Patch } from 'immer'
+import { create } from 'zustand'
+import { initialDoc } from '../mock-data'
+import type { ProjectDoc, Task, TaskStatus } from '../types'
+import type { CellRef } from './grid-ui-store'
+
+enablePatches()
+
+/*
+ * How undo/redo works
+ * -------------------
+ * Every change goes through `commit()`. Immer runs the change on a draft and returns the new
+ * document plus two lists of patches: what changed, and how to reverse it. We keep only the
+ * patches in history (not full copies), so it's cheap.
+ *
+ *   undo → apply the reverse patches     redo → apply the forward patches
+ *
+ * One user action = one commit = one undo step (e.g. changing 20 selected rows).
+ * Each change (commit, undo or redo) is also announced to `onDocChange` listeners — that's
+ * where the API sync plugs in: undo is sent to the server as just another change.
+ */
+
+export interface HistoryEntry {
+  label: string
+  patches: Patch[]
+  inversePatches: Patch[]
+  /** Cell to jump to when this entry is undone/redone, so the user sees what changed. */
+  focus?: CellRef
+}
+
+interface ProjectState {
+  doc: ProjectDoc
+  past: HistoryEntry[]
+  future: HistoryEntry[]
+}
+
+const HISTORY_LIMIT = 200
+
+export const useProjectStore = create<ProjectState>()(() => ({
+  doc: initialDoc,
+  past: [],
+  future: [],
+}))
+
+// ── Change listeners (API sync hook) ────────────────────────────────────────
+
+export type DocChange = { kind: 'commit' | 'undo' | 'redo'; label: string; patches: Patch[] }
+type DocChangeListener = (change: DocChange) => void
+const listeners = new Set<DocChangeListener>()
+
+export function onDocChange(listener: DocChangeListener): () => void {
+  listeners.add(listener)
+  return () => listeners.delete(listener)
+}
+
+function emit(change: DocChange) {
+  listeners.forEach((l) => l(change))
+}
+
+// ── Core ────────────────────────────────────────────────────────────────────
+
+function commit(label: string, recipe: (draft: Draft<ProjectDoc>) => void, focus?: CellRef) {
+  const { doc, past } = useProjectStore.getState()
+  const [next, patches, inversePatches] = produceWithPatches(doc, recipe)
+  if (patches.length === 0) return
+  useProjectStore.setState({
+    doc: next,
+    past: [...past, { label, patches, inversePatches, focus }].slice(-HISTORY_LIMIT),
+    future: [],
+  })
+  emit({ kind: 'commit', label, patches })
+}
+
+/** Returns the undone entry (so the UI can move focus to it), or null if there's nothing to undo. */
+export function undo(): HistoryEntry | null {
+  const { doc, past, future } = useProjectStore.getState()
+  const entry = past.at(-1)
+  if (!entry) return null
+  useProjectStore.setState({
+    doc: applyPatches(doc, entry.inversePatches),
+    past: past.slice(0, -1),
+    future: [entry, ...future],
+  })
+  emit({ kind: 'undo', label: entry.label, patches: entry.inversePatches })
+  return entry
+}
+
+export function redo(): HistoryEntry | null {
+  const { doc, past, future } = useProjectStore.getState()
+  const entry = future[0]
+  if (!entry) return null
+  useProjectStore.setState({
+    doc: applyPatches(doc, entry.patches),
+    past: [...past, entry],
+    future: future.slice(1),
+  })
+  emit({ kind: 'redo', label: entry.label, patches: entry.patches })
+  return entry
+}
+
+// ── Helpers ─────────────────────────────────────────────────────────────────
+
+const newId = () => crypto.randomUUID()
+
+function findPhaseOf(doc: ProjectDoc, taskId: string): string | undefined {
+  return doc.phaseOrder.find((pid) => doc.phases[pid].taskIds.includes(taskId))
+}
+
+export function phaseOfTask(taskId: string): string | undefined {
+  return findPhaseOf(useProjectStore.getState().doc, taskId)
+}
+
+// ── Actions ─────────────────────────────────────────────────────────────────
+
+export const projectActions = {
+  addPhase(): string {
+    const id = newId()
+    const { doc } = useProjectStore.getState()
+    const owner = doc.phases[doc.phaseOrder[0]]?.owner ?? { name: '', avatarUrl: '' }
+    commit(
+      'Nova faza',
+      (d) => {
+        d.phases[id] = { id, name: 'Nova faza', owner, taskIds: [] }
+        d.phaseOrder.push(id)
+      },
+      { row: `p:${id}`, col: 'name' },
+    )
+    return id
+  },
+
+  /** Insert an empty task at `index` in a phase. Dates are copied from the task above, if any. */
+  insertTask(phaseId: string, index: number, init: Partial<Omit<Task, 'id'>> = {}): string {
+    const id = newId()
+    const { doc } = useProjectStore.getState()
+    const taskIds = doc.phases[phaseId].taskIds
+    const neighbour = doc.tasks[taskIds[Math.max(0, index - 1)]] ?? doc.tasks[taskIds[0]]
+    const today = new Date().toISOString().slice(0, 10)
+    const task: Task = {
+      id,
+      name: '',
+      role: '',
+      status: 'TO DO',
+      estimateMinutes: null,
+      date: neighbour?.date ?? today,
+      deadline: neighbour?.deadline ?? today,
+      ...init,
+    }
+    commit(
+      'Novi task',
+      (d) => {
+        d.tasks[id] = task
+        d.phases[phaseId].taskIds.splice(index, 0, id)
+      },
+      { row: `t:${id}`, col: 'name' },
+    )
+    return id
+  },
+
+  deleteTasks(taskIds: string[]) {
+    if (taskIds.length === 0) return
+    commit(
+      taskIds.length === 1 ? 'Obriši task' : `Obriši ${taskIds.length} taskova`,
+      (d) => {
+        const remove = new Set(taskIds)
+        for (const pid of d.phaseOrder) {
+          d.phases[pid].taskIds = d.phases[pid].taskIds.filter((id) => !remove.has(id))
+        }
+        taskIds.forEach((id) => delete d.tasks[id])
+      },
+      { row: `t:${taskIds[0]}`, col: 'name' },
+    )
+  },
+
+  /** Move a task to `toIndex` inside `toPhaseId` (can be a different phase). */
+  moveTask(taskId: string, toPhaseId: string, toIndex: number) {
+    commit(
+      'Pomeri task',
+      (d) => {
+        const fromPhaseId = findPhaseOf(d as ProjectDoc, taskId)
+        if (!fromPhaseId) return
+        const from = d.phases[fromPhaseId].taskIds
+        from.splice(from.indexOf(taskId), 1)
+        d.phases[toPhaseId].taskIds.splice(toIndex, 0, taskId)
+      },
+      { row: `t:${taskId}`, col: 'name' },
+    )
+  },
+
+  updateTask(taskId: string, changes: Partial<Omit<Task, 'id'>>, focusCol: CellRef['col'] = 'name') {
+    commit(
+      'Izmena taska',
+      (d) => {
+        Object.assign(d.tasks[taskId], changes)
+      },
+      { row: `t:${taskId}`, col: focusCol },
+    )
+  },
+
+  setStatus(taskIds: string[], status: TaskStatus) {
+    commit(
+      'Promena statusa',
+      (d) => {
+        taskIds.forEach((id) => (d.tasks[id].status = status))
+      },
+      { row: `t:${taskIds[0]}`, col: 'status' },
+    )
+  },
+
+  renamePhase(phaseId: string, name: string) {
+    commit(
+      'Preimenuj fazu',
+      (d) => {
+        d.phases[phaseId].name = name
+      },
+      { row: `p:${phaseId}`, col: 'name' },
+    )
+  },
+}

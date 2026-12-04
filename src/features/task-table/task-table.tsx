@@ -1,0 +1,324 @@
+import { memo, useEffect, useMemo, useRef, type ReactNode, type RefObject } from 'react'
+import { useShallow } from 'zustand/react/shallow'
+import chevronUrl from '@/assets/chevron.svg'
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
+import { cn } from '@/lib/utils'
+import { COLUMN_LABELS, ROW_GRID, type ColumnKey } from './columns'
+import { handleGridKeyDown, handleUndoRedoKey } from './keyboard'
+import { priceFor, rateFor } from './roles'
+import {
+  cellDomId,
+  gridUiActions,
+  rowKeyOf,
+  useGridUi,
+  type RowKey,
+} from './store/grid-ui-store'
+import { projectActions, useProjectStore } from './store/project-store'
+import type { TaskStatus } from './types'
+import { formatDate, formatDuration, formatMoney, summarizeTasks } from './utils'
+
+const STATUS_STYLES: Record<TaskStatus, string> = {
+  DONE: 'bg-tt-status-done',
+  'IN PROGRESS': 'bg-tt-status-in-progress',
+  'TO DO': 'bg-tt-status-todo',
+}
+
+const pad = (n: number, len: number) => String(n).padStart(len, '0')
+
+// ── Cells ───────────────────────────────────────────────────────────────────
+
+const cellBase = 'flex h-10 items-center border-b border-r border-tt-line'
+
+/** A navigable cell. Only the active cell is tabbable ("roving tabindex"). */
+function GridCell({
+  row,
+  col,
+  className,
+  children,
+}: {
+  row: RowKey
+  col: ColumnKey
+  className?: string
+  children?: ReactNode
+}) {
+  const isActive = useGridUi((s) => s.active?.row === row && s.active.col === col)
+  return (
+    <div
+      id={cellDomId({ row, col })}
+      role="gridcell"
+      tabIndex={isActive ? 0 : -1}
+      aria-selected={isActive}
+      data-active={isActive || undefined}
+      onMouseDown={() => gridUiActions.setActive({ row, col })}
+      className={cn(
+        cellBase,
+        'outline-hidden select-none data-active:outline-solid data-active:outline-2 data-active:-outline-offset-2 data-active:outline-tt-button/35 focus:outline-tt-button',
+        className,
+      )}
+    >
+      {children}
+    </div>
+  )
+}
+
+const numeric = 'justify-end px-2.5 text-right tabular-nums'
+
+function DragHandle() {
+  return (
+    <div className="flex h-10 items-center justify-center border-b border-tt-line" aria-hidden>
+      <div className="flex w-5 flex-col gap-[3px] pl-0.5">
+        <span className="h-0.5 bg-tt-text-muted" />
+        <span className="h-0.5 bg-tt-text-muted" />
+        <span className="h-0.5 bg-tt-text-muted" />
+      </div>
+    </div>
+  )
+}
+
+function StatusBadge({ status }: { status: TaskStatus }) {
+  return (
+    <span
+      className={cn(
+        'flex h-7 w-[100px] items-center justify-center rounded-[5px] text-xs font-medium',
+        STATUS_STYLES[status],
+      )}
+    >
+      {status}
+    </span>
+  )
+}
+
+// ── Rows ────────────────────────────────────────────────────────────────────
+
+// Provisional: the header design (Figma node 11270:55009) couldn't be fetched yet.
+function HeaderRow() {
+  const label = (col: ColumnKey, className?: string) => (
+    <div role="columnheader" className={cn(cellBase, 'px-2.5 whitespace-nowrap', className)}>
+      {COLUMN_LABELS[col]}
+    </div>
+  )
+  return (
+    <div
+      role="row"
+      className={cn(
+        ROW_GRID,
+        'sticky top-0 z-20 bg-tt-row text-xs font-bold text-tt-text-muted shadow-[0_1px_0_var(--color-tt-line)]',
+      )}
+    >
+      <div className={cn(cellBase, 'border-r-0')} />
+      <div role="columnheader" className={cn(cellBase, 'justify-center')}>
+        #
+      </div>
+      {label('name')}
+      {label('role')}
+      {label('status', 'justify-center')}
+      {label('estimate', 'justify-end text-right')}
+      {label('rate', 'justify-end text-right')}
+      {label('price', 'justify-end text-right')}
+      {label('date', 'justify-end text-right')}
+      {label('deadline', 'justify-end text-right')}
+    </div>
+  )
+}
+
+function PhaseRow({ phaseId, phaseNo }: { phaseId: string; phaseNo: string }) {
+  const phase = useProjectStore((s) => s.doc.phases[phaseId])
+  const tasks = useProjectStore(useShallow((s) => s.doc.phases[phaseId].taskIds.map((id) => s.doc.tasks[id])))
+  const summary = useMemo(() => summarizeTasks(tasks), [tasks])
+  const row = rowKeyOf.phase(phaseId)
+  const cell = (col: ColumnKey, className: string, children: ReactNode) => (
+    <GridCell row={row} col={col} className={cn('scroll-mt-10', className)}>
+      {children}
+    </GridCell>
+  )
+
+  return (
+    <div className={cn(ROW_GRID, 'sticky top-10 z-10 bg-tt-phase text-xs font-bold')} role="row">
+      <DragHandle />
+      <div className={cn(cellBase, 'justify-center text-sm')}>{phaseNo}</div>
+      {cell(
+        'name',
+        '',
+        <>
+          <CollapsibleTrigger
+            tabIndex={-1}
+            className="group flex h-full w-[30px] shrink-0 cursor-pointer items-center justify-center"
+            aria-label={`Prikaži/sakrij taskove faze ${phase.name}`}
+          >
+            <img
+              src={chevronUrl}
+              alt=""
+              width={20}
+              height={20}
+              className="-rotate-90 transition-transform duration-200 group-data-[panel-open]:rotate-0"
+            />
+          </CollapsibleTrigger>
+          <span className="truncate px-3 text-sm">{phase.name}</span>
+        </>,
+      )}
+      {cell(
+        'role',
+        'gap-[5px] px-2.5',
+        <>
+          <img src={phase.owner.avatarUrl} alt="" width={20} height={20} className="size-5 rounded-full" />
+          <span className="truncate">{phase.owner.name}</span>
+        </>,
+      )}
+      {cell('status', 'justify-center', <StatusBadge status={summary.status} />)}
+      {cell('estimate', numeric, formatDuration(summary.estimateMinutes))}
+      {cell('rate', numeric, '—')}
+      {cell('price', numeric, formatMoney(summary.price))}
+      {cell('date', numeric, formatDate(summary.date))}
+      {cell('deadline', numeric, formatDate(summary.deadline))}
+    </div>
+  )
+}
+
+const TaskRow = memo(function TaskRow({
+  taskId,
+  phaseNo,
+  index,
+}: {
+  taskId: string
+  phaseNo: string
+  index: number
+}) {
+  const task = useProjectStore((s) => s.doc.tasks[taskId])
+  if (!task) return null
+  const row = rowKeyOf.task(taskId)
+  const cell = (col: ColumnKey, className: string, children: ReactNode) => (
+    <GridCell row={row} col={col} className={cn('scroll-mt-20', className)}>
+      {children}
+    </GridCell>
+  )
+
+  return (
+    <div className={cn(ROW_GRID, 'bg-tt-row text-xs')} role="row">
+      <DragHandle />
+      <div className={cn(cellBase, 'justify-center')}>
+        <span>
+          <span className="font-bold">{phaseNo}</span> {pad(index + 1, 3)}
+        </span>
+      </div>
+      {cell(
+        'name',
+        'px-2.5',
+        task.name ? (
+          <span className="truncate">{task.name}</span>
+        ) : (
+          <span className="text-tt-text-muted">Novi task</span>
+        ),
+      )}
+      {cell('role', 'px-2.5', <span className="truncate">{task.role}</span>)}
+      {cell('status', 'justify-center', <StatusBadge status={task.status} />)}
+      {cell('estimate', numeric, formatDuration(task.estimateMinutes))}
+      {cell('rate', numeric, formatMoney(rateFor(task.role)))}
+      {cell('price', numeric, formatMoney(priceFor(task.role, task.estimateMinutes)))}
+      {cell('date', numeric, formatDate(task.date))}
+      {cell('deadline', numeric, formatDate(task.deadline))}
+    </div>
+  )
+})
+
+const PhaseGroup = memo(function PhaseGroup({ phaseId, number }: { phaseId: string; number: number }) {
+  const taskIds = useProjectStore((s) => s.doc.phases[phaseId].taskIds)
+  const collapsed = useGridUi((s) => !!s.collapsed[phaseId])
+  const phaseNo = pad(number, 2)
+
+  return (
+    <Collapsible
+      open={!collapsed}
+      onOpenChange={(open) => gridUiActions.setCollapsed(phaseId, !open)}
+      role="rowgroup"
+    >
+      <PhaseRow phaseId={phaseId} phaseNo={phaseNo} />
+      <CollapsibleContent>
+        {taskIds.map((id, i) => (
+          <TaskRow key={id} taskId={id} phaseNo={phaseNo} index={i} />
+        ))}
+      </CollapsibleContent>
+    </Collapsible>
+  )
+})
+
+function AddPhaseRow() {
+  function addPhase() {
+    const id = projectActions.addPhase()
+    gridUiActions.setActive({ row: rowKeyOf.phase(id), col: 'name' }, { focus: true })
+  }
+  return (
+    <div className="flex h-10 items-center justify-between bg-tt-phase px-5">
+      <button
+        type="button"
+        onClick={addPhase}
+        className="h-[30px] w-[120px] cursor-pointer rounded-lg bg-tt-button text-sm text-tt-row transition-opacity hover:opacity-90"
+      >
+        + Nova faza
+      </button>
+      <div className="flex items-center gap-6 text-sm font-bold text-tt-button">
+        <button type="button" className="cursor-pointer underline">
+          Pronađi template
+        </button>
+        <button type="button" className="cursor-pointer underline">
+          Isplaniraj projekat uz pomoć AI agenta
+        </button>
+      </div>
+    </div>
+  )
+}
+
+// ── Focus management ────────────────────────────────────────────────────────
+
+/** Moves DOM focus to the active cell whenever it changes (if the user is working in the table). */
+function ActiveCellFocus({ gridRef }: { gridRef: RefObject<HTMLDivElement | null> }) {
+  const active = useGridUi((s) => s.active)
+  const forceFocus = useGridUi((s) => s.forceFocus)
+
+  useEffect(() => {
+    if (!active) return
+    const grid = gridRef.current
+    const el = document.getElementById(cellDomId(active))
+    if (!grid || !el) return
+    const working = grid.contains(document.activeElement) || document.activeElement === document.body
+    if (!working && !forceFocus) return
+    if (document.activeElement !== el) el.focus({ preventScroll: true })
+    el.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  }, [active, forceFocus, gridRef])
+
+  return null
+}
+
+/** Undo/redo also work when focus is outside the table (e.g. after clicking a button). */
+function useGlobalUndoRedo(gridRef: RefObject<HTMLDivElement | null>) {
+  useEffect(() => {
+    function onKeyDown(e: KeyboardEvent) {
+      const target = e.target as HTMLElement
+      if (gridRef.current?.contains(target)) return // the grid handles its own keys
+      if (target.closest('input, textarea, select, [contenteditable="true"]')) return
+      handleUndoRedoKey(e)
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [gridRef])
+}
+
+// ── Table ───────────────────────────────────────────────────────────────────
+
+export function TaskTable() {
+  const phaseOrder = useProjectStore((s) => s.doc.phaseOrder)
+  const gridRef = useRef<HTMLDivElement>(null)
+  useGlobalUndoRedo(gridRef)
+
+  return (
+    <div className="w-[1260px] text-tt-text">
+      <div ref={gridRef} role="treegrid" aria-label="Tabela zadataka" onKeyDown={handleGridKeyDown}>
+        <HeaderRow />
+        {phaseOrder.map((id, i) => (
+          <PhaseGroup key={id} phaseId={id} number={i + 1} />
+        ))}
+      </div>
+      <AddPhaseRow />
+      <ActiveCellFocus gridRef={gridRef} />
+    </div>
+  )
+}

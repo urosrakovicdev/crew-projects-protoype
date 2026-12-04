@@ -9,8 +9,8 @@ Status: ✅ done · 🚧 in progress · ⬜ not started
 | 0 | Project setup + table from Figma with mock data | ✅ |
 | 1 | Data store + undo/redo + sticky header | ✅ |
 | 2 | Excel-style keyboard navigation | ✅ |
-| 3 | Inline editing (type-to-edit, autocomplete, time and date input) | ⬜ next |
-| 4 | Right-click menu + inserting rows between rows | ⬜ |
+| 3 | Inline editing (type-to-edit, autocomplete, time and date input) | ✅ |
+| 4 | Right-click menu + inserting rows between rows | ⬜ next |
 | 5 | Bulk selection + floating action bar + undo toast | ⬜ |
 | 6 | Drag & drop (within and between phases) | ⬜ |
 | 7 | Extras: copy and paste (incl. from Excel), fill down | ⬜ |
@@ -36,7 +36,7 @@ Status: ✅ done · 🚧 in progress · ⬜ not started
 - Temporary shortcuts to insert, delete and move tasks (so undo can be tested before editing exists).
 - See `INTERACTIONS.md` for the full key list.
 
-## 3. Inline editing ⬜
+## 3. Inline editing ✅
 - Typing on a selected cell starts editing (replaces the value, like Excel); Enter/F2 edits the existing value.
 - Enter saves and moves down, Tab saves and moves right, Esc cancels. Enter on the last task of a phase adds a new task.
 - **Role and status:** autocomplete dropdown filtered as you type (Base UI Combobox). Picking a role sets EUR/h and price.
@@ -44,6 +44,12 @@ Status: ✅ done · 🚧 in progress · ⬜ not started
 - **Dates:** `27`, `27.10`, `27/10`, `27.10.25`, `27 okt`/`27 oct`, `+2` (relative), `d`/`danas` = today; Alt+↓ opens a calendar.
 - Invalid input keeps the cell in edit mode with a red outline; nothing is lost.
 - Phase names editable the same way.
+- **As built:**
+  - Parsers are in `parse.ts` (56 automated checks). The cell rules (which editor, how to save, what Delete clears) are in `cell-model.ts`, and the editors in `editors.tsx`.
+  - Autocomplete uses Base UI Combobox with our own accent-insensitive filter. Enter/Tab pick the first match even when Base UI hasn't highlighted it, because it only auto-highlights after typing inside its own input.
+  - Calendar: focus stays in the date input and the arrow keys move the date. Moving focus into the calendar conflicted with Base UI's popover focus handling.
+  - In role/status, Enter with nothing typed keeps the value; Delete clears a role.
+  - Typing on a calculated cell shows a note. A deadline before the start date is shown in red.
 
 ## 4. Context menu + insert between rows ⬜
 - Right-click a task: insert above/below, duplicate, change status ▸, move to phase ▸, delete.
@@ -75,6 +81,8 @@ Status: ✅ done · 🚧 in progress · ⬜ not started
 | 2026-12-04 | Time in 15-min steps; typed values round to nearest 15; plain numbers are hours |
 | 2026-12-04 | Free-typed dates and times, calendar only as a fallback |
 | 2026-12-04 | Header design deferred; provisional header for now |
+| 2026-12-04 | Calendar is driven from the date input (arrows move the date), not by focusing the calendar |
+| 2026-12-04 | Role/status search ignores accents (dobavljac → Dobavljač) |
 
 ## Notes for the real API (later)
 - Use client-generated IDs (UUIDs) so new rows can be referenced before the server responds.

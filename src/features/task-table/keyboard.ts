@@ -1,11 +1,14 @@
 import type { KeyboardEvent as ReactKeyboardEvent } from 'react'
+import { clearCell, editorFor, editText } from './cell-model'
 import { COLUMNS } from './columns'
+import { stepDuration } from './parse'
 import {
   gridUiActions,
   parseRowKey,
   rowKeyOf,
   useGridUi,
   visibleRows,
+  type CellRef,
   type RowKey,
 } from './store/grid-ui-store'
 import {
@@ -30,7 +33,13 @@ import {
  *   Alt+Shift+↑ / ↓    move the task up / down (crosses into the neighbouring phase at the edge)
  *   Ctrl+Shift+= or Ctrl+Alt+=   insert a task below (on a phase row: as the phase's first task)
  *   Ctrl+- or Ctrl+Alt+-         delete the task
- *   Ctrl+Z / Ctrl+Y / Ctrl+Shift+Z   undo / redo  (handled globally, see useUndoRedoShortcuts)
+ *   Ctrl+Z / Ctrl+Y / Ctrl+Shift+Z   undo / redo  (also handled outside the table, see useGlobalUndoRedo)
+ *
+ * Editing (see editors.tsx for keys while editing):
+ *   any character      start editing, replacing the value
+ *   Enter / F2         edit the current value      Backspace   start editing, empty
+ *   Delete             clear the cell (task name, role, estimate)
+ *   Alt+↑ / Alt+↓      estimate ±15 min             Alt+↓ on a date   open the calendar
  */
 
 const PAGE = 10
@@ -105,8 +114,52 @@ function moveTaskBy(taskId: string, delta: -1 | 1) {
   if (useGridUi.getState().collapsed[neighbourId]) gridUiActions.setCollapsed(neighbourId, false)
 }
 
+export type MoveDirection = 'up' | 'down' | 'left' | 'right'
+
+/**
+ * Called by editors after saving (Enter = down, Tab = right…). Moves the selection and focus.
+ * Enter on the last task of a phase adds a new task below it, so you can keep typing rows.
+ */
+export function moveAfterEdit(from: CellRef, direction: MoveDirection) {
+  const { doc, rows } = state()
+  const r = rows.indexOf(from.row)
+  const c = COLUMNS.indexOf(from.col)
+  if (r === -1) return
+  const { kind, id } = parseRowKey(from.row)
+
+  if (direction === 'down' && kind === 'task') {
+    const phaseId = phaseOfTask(id)!
+    const ids = doc.phases[phaseId].taskIds
+    if (ids.at(-1) === id) {
+      const newId = projectActions.insertTask(phaseId, ids.length)
+      gridUiActions.setActive({ row: rowKeyOf.task(newId), col: 'name' }, { focus: true })
+      return
+    }
+  }
+
+  let row = r
+  let col = c
+  if (direction === 'up') row--
+  if (direction === 'down') row++
+  if (direction === 'left' || direction === 'right') {
+    const flat = r * COLUMNS.length + c + (direction === 'right' ? 1 : -1)
+    if (flat >= 0 && flat < rows.length * COLUMNS.length) {
+      row = Math.floor(flat / COLUMNS.length)
+      col = flat % COLUMNS.length
+    }
+  }
+  row = Math.min(Math.max(row, 0), rows.length - 1)
+  gridUiActions.setActive({ row: rows[row], col: COLUMNS[col] }, { focus: true })
+}
+
+function isPrintableKey(e: ReactKeyboardEvent) {
+  return e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey
+}
+
 /** Keydown handler for the grid container. */
 export function handleGridKeyDown(e: ReactKeyboardEvent) {
+  // While a cell is being edited, its editor handles all keys.
+  if (useGridUi.getState().editing) return
   if (handleUndoRedoKey(e)) return
 
   const { doc, active, collapsed, rows } = state()
@@ -123,6 +176,44 @@ export function handleGridKeyDown(e: ReactKeyboardEvent) {
     gridUiActions.setActive({ row: rows[clampedRow], col: COLUMNS[clampedCol] })
   }
   const handled = () => e.preventDefault()
+
+  // ── Editing ──
+  const editor = editorFor(active)
+  if (isPrintableKey(e)) {
+    // Typing on a selected cell starts editing and replaces the value (like Excel).
+    handled()
+    if (editor) gridUiActions.startEdit(active, e.key, 'replace')
+    else gridUiActions.showHint(active, 'Ovo polje se računa automatski')
+    return
+  }
+  if ((e.key === 'Enter' || e.key === 'F2') && !mod && !e.altKey) {
+    handled()
+    if (editor) gridUiActions.startEdit(active, editText(active), 'edit')
+    return
+  }
+  if (e.key === 'Backspace' && !mod) {
+    handled()
+    if (editor) gridUiActions.startEdit(active, '', 'replace')
+    return
+  }
+  if (e.key === 'Delete' && !mod) {
+    handled()
+    clearCell(active)
+    return
+  }
+  if (e.altKey && !e.shiftKey && active.col === 'estimate' && kind === 'task' && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
+    handled()
+    const task = doc.tasks[id]
+    projectActions.updateTask(id, { estimateMinutes: stepDuration(task.estimateMinutes, e.key === 'ArrowUp' ? 1 : -1) }, 'estimate')
+    return
+  }
+  if (e.altKey && !e.shiftKey && editor === 'date' && e.key === 'ArrowDown') {
+    // Open the editor with the calendar showing.
+    handled()
+    gridUiActions.startEdit(active, editText(active), 'edit')
+    useGridUi.setState({ calendarOpen: true })
+    return
+  }
 
   // ── Row commands ──
   if (isInsertShortcut(e, mod)) {

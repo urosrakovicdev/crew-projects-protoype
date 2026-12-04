@@ -1,9 +1,11 @@
-import { memo, useEffect, useMemo, useRef, type ReactNode, type RefObject } from 'react'
+import { memo, useEffect, useMemo, useRef, type MouseEvent, type ReactNode, type RefObject } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import chevronUrl from '@/assets/chevron.svg'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { cn } from '@/lib/utils'
+import { editorFor, editText } from './cell-model'
 import { COLUMN_LABELS, ROW_GRID, type ColumnKey } from './columns'
+import { CellEditor, CellMessage } from './editors'
 import { handleGridKeyDown, handleUndoRedoKey } from './keyboard'
 import { priceFor, rateFor } from './roles'
 import {
@@ -14,14 +16,8 @@ import {
   type RowKey,
 } from './store/grid-ui-store'
 import { projectActions, useProjectStore } from './store/project-store'
-import type { TaskStatus } from './types'
+import { StatusBadge } from './status-badge'
 import { formatDate, formatDuration, formatMoney, summarizeTasks } from './utils'
-
-const STATUS_STYLES: Record<TaskStatus, string> = {
-  DONE: 'bg-tt-status-done',
-  'IN PROGRESS': 'bg-tt-status-in-progress',
-  'TO DO': 'bg-tt-status-todo',
-}
 
 const pad = (n: number, len: number) => String(n).padStart(len, '0')
 
@@ -42,21 +38,36 @@ function GridCell({
   children?: ReactNode
 }) {
   const isActive = useGridUi((s) => s.active?.row === row && s.active.col === col)
+  const isEditing = useGridUi((s) => s.editing?.cell.row === row && s.editing.cell.col === col)
+  const hint = useGridUi((s) => (s.hint?.cell.row === row && s.hint.cell.col === col ? s.hint : null))
+  // Events from portaled popups (dropdown, calendar) bubble through React, so ignore anything outside the cell.
+  const fromInside = (e: MouseEvent<HTMLDivElement>) => e.currentTarget.contains(e.target as Node)
+
   return (
     <div
       id={cellDomId({ row, col })}
       role="gridcell"
-      tabIndex={isActive ? 0 : -1}
+      tabIndex={isActive && !isEditing ? 0 : -1}
       aria-selected={isActive}
       data-active={isActive || undefined}
-      onMouseDown={() => gridUiActions.setActive({ row, col })}
+      onMouseDown={(e) => {
+        if (isEditing || !fromInside(e)) return
+        gridUiActions.setActive({ row, col })
+      }}
+      onDoubleClick={(e) => {
+        if (isEditing || !fromInside(e)) return
+        const cell = { row, col }
+        if (editorFor(cell)) gridUiActions.startEdit(cell, editText(cell), 'edit')
+      }}
       className={cn(
         cellBase,
+        'relative',
         'outline-hidden select-none data-active:outline-solid data-active:outline-2 data-active:-outline-offset-2 data-active:outline-tt-button/35 focus:outline-tt-button',
         className,
       )}
     >
-      {children}
+      {isEditing ? <CellEditor cell={{ row, col }} /> : children}
+      {hint && !isEditing && <CellMessage tone={hint.tone}>{hint.message}</CellMessage>}
     </div>
   )
 }
@@ -72,19 +83,6 @@ function DragHandle() {
         <span className="h-0.5 bg-tt-text-muted" />
       </div>
     </div>
-  )
-}
-
-function StatusBadge({ status }: { status: TaskStatus }) {
-  return (
-    <span
-      className={cn(
-        'flex h-7 w-[100px] items-center justify-center rounded-[5px] text-xs font-medium',
-        STATUS_STYLES[status],
-      )}
-    >
-      {status}
-    </span>
   )
 }
 
@@ -215,7 +213,13 @@ const TaskRow = memo(function TaskRow({
       {cell('rate', numeric, formatMoney(rateFor(task.role)))}
       {cell('price', numeric, formatMoney(priceFor(task.role, task.estimateMinutes)))}
       {cell('date', numeric, formatDate(task.date))}
-      {cell('deadline', numeric, formatDate(task.deadline))}
+      {cell(
+        'deadline',
+        cn(numeric, task.deadline < task.date && 'font-medium text-red-700'),
+        <span title={task.deadline < task.date ? 'Deadline je pre datuma početka' : undefined}>
+          {formatDate(task.deadline)}
+        </span>,
+      )}
     </div>
   )
 })
@@ -273,9 +277,10 @@ function AddPhaseRow() {
 function ActiveCellFocus({ gridRef }: { gridRef: RefObject<HTMLDivElement | null> }) {
   const active = useGridUi((s) => s.active)
   const forceFocus = useGridUi((s) => s.forceFocus)
+  const editing = useGridUi((s) => s.editing)
 
   useEffect(() => {
-    if (!active) return
+    if (!active || editing) return // the editor manages focus while editing
     const grid = gridRef.current
     const el = document.getElementById(cellDomId(active))
     if (!grid || !el) return
@@ -283,7 +288,7 @@ function ActiveCellFocus({ gridRef }: { gridRef: RefObject<HTMLDivElement | null
     if (!working && !forceFocus) return
     if (document.activeElement !== el) el.focus({ preventScroll: true })
     el.scrollIntoView({ block: 'nearest', inline: 'nearest' })
-  }, [active, forceFocus, gridRef])
+  }, [active, forceFocus, editing, gridRef])
 
   return null
 }

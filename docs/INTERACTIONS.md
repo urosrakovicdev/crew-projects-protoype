@@ -42,44 +42,61 @@ The table works like a spreadsheet: one cell is always selected (purple outline)
 | Insert between two rows with the mouse | Hover the line between rows → ➕ | 🔜 |
 | Task menu (insert above/below, duplicate, status, move to phase, delete) | Right-click the task | 🔜 |
 | Reorder by dragging (also between phases) | Drag the ≡ handle | 🔜 |
-| Add a task at the end of a phase | Enter on the last task | 🔜 |
+| Add a task at the end of a phase | Enter while editing the last task (keep typing rows) | ✅ |
 
-## Editing cells 🔜
+## Editing cells
 
-| Action | How |
-|---|---|
-| Start editing, replacing the value | Just start typing on a selected cell |
-| Edit the existing value | Enter or F2 (or double-click) |
-| Save and move down / right | Enter / Tab |
-| Cancel | Esc |
-| Clear a cell | Delete |
-| Pick a role or status | Start typing, the list filters; ↑ ↓ and Enter to pick |
-| Role sets the rate | Picking a role fills EUR/h and price automatically |
+| Action | How | Status |
+|---|---|---|
+| Start editing, replacing the value | Just start typing on a selected cell | ✅ |
+| Edit the existing value | Enter, F2 or double-click | ✅ |
+| Start editing with an empty cell | Backspace | ✅ |
+| Save and move down / up | Enter / Shift+Enter | ✅ |
+| Save and move right / left | Tab / Shift+Tab | ✅ |
+| Save and move with arrows | Arrows, when editing started by typing (like Excel). After Enter/F2 the arrows move the text cursor instead | ✅ |
+| Cancel | Esc | ✅ |
+| Save by clicking elsewhere | Click another cell (an invalid value is reverted, with a message) | ✅ |
+| Clear a cell | Delete (task name, role, estimate) | ✅ |
+| Rename a phase | Type on the phase name | ✅ |
+| Calculated cells (EUR/h, price, phase totals) | Typing shows "Ovo polje se računa automatski" | ✅ |
 
-**Estimated time** (always in 15-minute steps):
+**Role and status (autocomplete):**
+
+| Action | How | Status |
+|---|---|---|
+| Open the filtered list | Start typing, e.g. `gra` → Graphic Designer, `i` → IN PROGRESS | ✅ |
+| Pick the first match | Enter (saves, moves down) or Tab (saves, moves right) | ✅ |
+| Choose another match | ↑ ↓, then Enter, or click | ✅ |
+| See the whole list | Enter, F2 or double-click (current value has a ✓) | ✅ |
+| Type without accents | `dobavljac` finds Dobavljač | ✅ |
+| Rate follows the role | Picking a role fills EUR/h and price; external roles (Dobavljač, Klijent…) have none | ✅ |
+
+**Estimated time** (always in 15-minute steps): ✅
 
 | You type | You get |
 |---|---|
-| `2` | 02:00 |
+| `2` | 02:00 (a plain number is hours) |
 | `1,5` or `1.5` | 01:30 |
-| `1:30`, `1h30`, `90m` | 01:30 |
-| `2:13` | 02:15 (rounded to the nearest 15 min) |
+| `1:30`, `1h30`, `1h 30m`, `90m` | 01:30 |
+| `2:13` | 02:15, with a short "Zaokruženo na 02:15" note |
 | empty or `-` | — (no estimate) |
-| Alt+↑ / Alt+↓ | +15 / −15 minutes |
+| Alt+↑ / Alt+↓ | +15 / −15 minutes (with or without editing) |
 
-**Dates:**
+**Dates:** ✅
 
 | You type | You get |
 |---|---|
 | `27` | 27th of the same month |
-| `27.10`, `27/10`, `27-10` | 27 Oct, year from the project |
+| `27.10`, `27/10`, `27-10` | 27 Oct, same year |
 | `27.10.25`, `27.10.2025` | 27 Oct 2025 |
-| `27 okt`, `27 oct` | 27 Oct |
-| `+2` in Deadline | 2 days after the task's start date |
+| `27 okt`, `27 oct` (+ optional year) | 27 Oct |
+| `+2` / `-1` in Deadline | 2 days after / 1 day before the task's start date |
+| `+2` in Datum | 2 days after the previous task's date |
 | `d` or `danas` | today |
-| Alt+↓ | open calendar |
+| Alt+↓ | Open the calendar: ← → move a day, ↑ ↓ a week, Enter saves, Esc closes it. Clicking a day saves it |
 
-Invalid input (e.g. `32.13`) stays in the cell with a red outline, so nothing is lost.
+Invalid input (e.g. `32`, `31.11`) stays in the cell with a red outline and a message, so nothing is lost.
+A deadline earlier than the start date is shown in red, with a note.
 
 ## Selecting many tasks 🔜
 

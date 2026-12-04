@@ -275,6 +275,48 @@ export const projectActions = {
     )
   },
 
+  /**
+   * Paste / fill down: change many cells and insert new tasks into a phase, as one undo step.
+   * New tasks go at `insert.index` (default: end of the phase); missing dates come from the task above.
+   */
+  applyTaskEdits(
+    label: string,
+    edits: { taskId: string; changes: Partial<Omit<Task, 'id'>> }[],
+    insert: { phaseId: string; index?: number; tasks: Partial<Omit<Task, 'id'>>[] } | null,
+    focus: CellRef,
+  ): string[] {
+    const { doc } = useProjectStore.getState()
+    const newIds = (insert?.tasks ?? []).map(() => newId())
+    const today = new Date().toISOString().slice(0, 10)
+    commit(
+      label,
+      (d) => {
+        for (const { taskId, changes } of edits) if (d.tasks[taskId]) Object.assign(d.tasks[taskId], changes)
+        if (!insert) return
+        const ids = d.phases[insert.phaseId].taskIds
+        const at = insert.index ?? ids.length
+        let last = doc.tasks[ids[at - 1] ?? ''] ?? doc.tasks[ids[0] ?? '']
+        insert.tasks.forEach((init, i) => {
+          const task: Task = {
+            id: newIds[i],
+            name: '',
+            role: '',
+            status: 'TO DO',
+            estimateMinutes: null,
+            date: last?.date ?? today,
+            deadline: last?.deadline ?? today,
+            ...init,
+          }
+          d.tasks[task.id] = task
+          ids.splice(at + i, 0, task.id)
+          last = task
+        })
+      },
+      focus,
+    )
+    return newIds
+  },
+
   updateTask(taskId: string, changes: Partial<Omit<Task, 'id'>>, focusCol: CellRef['col'] = 'name') {
     commit(
       'Izmena taska',

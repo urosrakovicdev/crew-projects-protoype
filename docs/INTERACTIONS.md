@@ -47,7 +47,7 @@ The table works like a spreadsheet: one cell is always selected (purple outline)
 | Drag several tasks at once | Select them, then drag any selected row's ≡ | ✅ |
 | Drop into a collapsed phase | Drop on the phase row (goes to the end), or hover it for a moment to open it | ✅ |
 | Drop at the start of a phase / end of the previous one | Lower / upper half of the phase row | ✅ |
-| Cancel a drag | Esc while dragging | ✅ |
+| Cancel a drag | Esc while dragging | ✅ (built in, not tested by hand yet) |
 | Add a task at the end of a phase | Enter while editing the last task (keep typing rows) | ✅ |
 
 ## Editing cells
@@ -129,10 +129,23 @@ The selection is separate from the selected cell: you can keep moving around and
 | "Undo" button after deleting | A message at the bottom left with "Poništi" (stays 10 s, longer while the mouse is over it) | ✅ |
 | No "Are you sure?" dialogs | Deleting is instant; undo is the safety net | ✅ |
 
-## Copy & paste 🔜
+## Copy & paste
 
-| Action | How |
-|---|---|
-| Copy / paste cells or rows | Ctrl+C / Ctrl+V |
-| Paste rows from Excel | Copy in Excel, Ctrl+V in a phase |
-| Fill down from the cell above | Ctrl+D |
+Works both ways with Excel and Google Sheets (tab-separated text).
+
+| Action | How | Status |
+|---|---|---|
+| Copy a cell | Ctrl+C | ✅ |
+| Copy rows (all columns) | Select rows, then Ctrl+C | ✅ |
+| Paste a value | Ctrl+V on a cell: same rules as typing (e.g. `2:13` → 02:15, `graphic designer` → Graphic Designer) | ✅ |
+| Paste a block | Ctrl+V: fills cells to the right and rows below, like Excel. Rows that don't fit become new tasks at the end of the phase | ✅ |
+| Paste rows from Excel as new tasks | Ctrl+V on a phase row (added at the end of the phase) | ✅ |
+| Insert pasted rows below, without overwriting | Ctrl+Shift+V | ✅ |
+| Same value into many rows | Select rows, then Ctrl+V on one of them (fills that column, e.g. set one role on 10 tasks) | ✅ |
+| Fill down from the task above | Ctrl+D | ✅ |
+| Fill selected rows from the first one | Select rows, then Ctrl+D in the column | ✅ |
+
+Notes:
+- EUR/h and price are calculated, so pasted values skip them: a sheet with *Task, Rola, Status, Procena, Datum, Deadline* pastes straight in. Rows copied from this table (all columns) also paste back correctly.
+- Roles and statuses are recognised without caring about case or accents; statuses also accept *u toku*, *u radu*, *završeno*, *gotovo*, *za uraditi*, *todo*.
+- Values that can't be read are skipped, and a short message says how many. A whole paste is one Ctrl+Z.

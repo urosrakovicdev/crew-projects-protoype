@@ -13,7 +13,7 @@ Status: ✅ done · 🚧 in progress · ⬜ not started
 | 4 | Right-click menu + inserting rows between rows | ✅ |
 | 5 | Bulk selection + floating action bar + undo toast | ✅ |
 | 6 | Drag & drop (within and between phases) | ✅ |
-| 7 | Extras: copy and paste (incl. from Excel), fill down | ⬜ next |
+| 7 | Extras: copy and paste (incl. from Excel), fill down | ✅ |
 
 ---
 
@@ -86,9 +86,15 @@ Status: ✅ done · 🚧 in progress · ⬜ not started
   - Dragging a selected row moves the whole selection, in table order. Hovering a collapsed phase for 0.6 s opens it.
   - Phases themselves can't be dragged yet (their ≡ is inert).
 
-## 7. Extras ⬜
+## 7. Extras ✅
 - Copy/paste cells and rows; paste rows from Excel (tab-separated).
 - Fill down (Ctrl+D).
+- **As built** (`clipboard.ts`):
+  - Uses the browser's copy/paste events on the selected cell, so the normal Ctrl+C / Ctrl+V work with no clipboard permission prompt.
+  - Ctrl+V overwrites like Excel (overflow rows become new tasks); Ctrl+Shift+V inserts below; on a phase row it appends. One value + selected rows fills that column in all of them (a quick "bulk change role").
+  - Pasted values skip the calculated columns unless the rows have every column (rows copied from this table).
+  - The cell parsers were split out (`parseTaskField`) so typing, pasting and fill down share the same rules. Status accepts Serbian words (u toku, završeno…).
+  - The whole paste is one undo step (`applyTaskEdits`). 74 automated store checks.
 
 ---
 
@@ -105,6 +111,8 @@ Status: ✅ done · 🚧 in progress · ⬜ not started
 | 2026-12-04 | Calendar is driven from the date input (arrows move the date), not by focusing the calendar |
 | 2026-12-04 | Role/status search ignores accents (dobavljac → Dobavljač) |
 | 2026-12-04 | Deleting (even a whole phase) never asks "Are you sure?"; undo is the safety net |
+| 2026-12-04 | Paste overwrites like Excel; Ctrl+Shift+V inserts; pasting on a phase row adds tasks |
+| 2026-12-04 | Pasted values skip calculated columns (EUR/h, price) |
 
 ## Notes for the real API (later)
 - Use client-generated IDs (UUIDs) so new rows can be referenced before the server responds.

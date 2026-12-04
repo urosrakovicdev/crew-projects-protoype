@@ -8,6 +8,7 @@ import { cn } from '@/lib/utils'
 import { editorFor, editText } from './cell-model'
 import { COLUMN_LABELS, ROW_GRID, type ColumnKey } from './columns'
 import { BulkBar, UndoToast } from './bulk-bar'
+import { copyText, pasteText, takeInsertPaste } from './clipboard'
 import { CellEditor, CellMessage } from './editors'
 import { GridContextMenu } from './grid-context-menu'
 import { handleGridKeyDown, handleUndoRedoKey } from './keyboard'
@@ -356,6 +357,8 @@ const TaskRow = memo(function TaskRow({
         onSelect={(e) => {
           if (e.shiftKey) gridUiActions.selectRangeTo(taskId, { additive: true })
           else gridUiActions.toggleSelected(taskId)
+          // Move the selected cell to this row too, so Ctrl+C / Ctrl+D act on the selection.
+          gridUiActions.setActive({ row, col: useGridUi.getState().active?.col ?? 'name' })
         }}
       />
       {cell(
@@ -476,7 +479,28 @@ export function TaskTable() {
 
   return (
     <div className="w-[1260px] text-tt-text">
-      <div ref={gridRef} role="treegrid" aria-label="Tabela zadataka" onKeyDown={handleGridKeyDown}>
+      <div
+        ref={gridRef}
+        role="treegrid"
+        aria-label="Tabela zadataka"
+        onKeyDown={handleGridKeyDown}
+        onCopy={(e) => {
+          // While editing, the input copies its own text.
+          if (useGridUi.getState().editing || !e.currentTarget.contains(e.target as Node)) return
+          const copied = copyText()
+          if (!copied) return
+          e.preventDefault()
+          e.clipboardData.setData('text/plain', copied.text)
+          const { active } = useGridUi.getState()
+          if (active) gridUiActions.showHint(active, copied.message)
+        }}
+        onPaste={(e) => {
+          const insert = takeInsertPaste()
+          if (useGridUi.getState().editing || !e.currentTarget.contains(e.target as Node)) return
+          e.preventDefault()
+          pasteText(e.clipboardData.getData('text/plain'), { insert })
+        }}
+      >
         <HeaderRow />
         <TaskDndProvider gridRef={gridRef}>
           <GridContextMenu>

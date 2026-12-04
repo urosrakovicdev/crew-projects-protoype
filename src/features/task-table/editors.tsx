@@ -5,7 +5,7 @@ import type { BaseUIEvent } from '@base-ui/react/types'
 import { CheckIcon } from 'lucide-react'
 import { Calendar } from '@/components/ui/calendar'
 import { cn } from '@/lib/utils'
-import { commitText, dateContext, editableDate, editorFor, editText, roleNames } from './cell-model'
+import { commitText, dateContext, editableDate, editorFor, editText, fold, roleNames } from './cell-model'
 import { moveAfterEdit, type MoveDirection } from './keyboard'
 import { fromIso, parseDate, parseDuration, stepDuration, toIso } from './parse'
 import { StatusBadge } from './status-badge'
@@ -213,8 +213,6 @@ function TextEditor({ cell, seed, mode }: { cell: CellRef; seed: string; mode: '
 // ── Role and status (autocomplete) ──────────────────────────────────────────
 
 /** Case- and accent-insensitive "contains" (so "dobavljac" finds "Dobavljač"). */
-const fold = (s: string) =>
-  s.normalize('NFD').replace(/\p{Diacritic}/gu, '').replace(/đ/g, 'dj').replace(/Đ/g, 'Dj').toLowerCase()
 const matches = (item: string, query: string) => fold(item).includes(fold(query.trim()))
 
 function ComboEditor({

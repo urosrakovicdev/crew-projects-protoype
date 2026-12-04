@@ -1,6 +1,7 @@
 import type { KeyboardEvent as ReactKeyboardEvent } from 'react'
 import { deleteTasksWithUndo, targetTaskIds } from './bulk'
 import { clearCell, editorFor, editText } from './cell-model'
+import { fillDown, markInsertPaste } from './clipboard'
 import { COLUMNS } from './columns'
 import { stepDuration } from './parse'
 import {
@@ -47,6 +48,9 @@ import {
  *   Shift+Space        select / unselect the row (on a phase row: all its tasks)
  *   Shift+↑ / Shift+↓  extend the selection        Ctrl+A   select all tasks
  *   Delete / Ctrl+-    delete the selected tasks   Esc      clear the selection
+ *
+ * Clipboard (see clipboard.ts): Ctrl+C / Ctrl+V (browser copy/paste events), Ctrl+Shift+V insert rows,
+ *   Ctrl+D fill down.
  */
 
 const PAGE = 10
@@ -218,6 +222,17 @@ export function handleGridKeyDown(e: ReactKeyboardEvent) {
   if (e.key === 'Delete' && !mod && hasSelection) {
     handled()
     deleteTasksWithUndo(selectedTaskIds())
+    return
+  }
+
+  // ── Clipboard ──
+  if (mod && !e.altKey && e.key.toLowerCase() === 'd' && !e.shiftKey) {
+    handled() // (also stops the browser's "bookmark" shortcut)
+    fillDown()
+    return
+  }
+  if (mod && e.shiftKey && !e.altKey && e.key.toLowerCase() === 'v') {
+    markInsertPaste() // the paste event that follows inserts rows; don't prevent it
     return
   }
 

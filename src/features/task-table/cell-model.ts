@@ -80,54 +80,79 @@ export function dateContext(cell: CellRef): DateContext {
 
 export const roleNames = ROLES.map((r) => r.name)
 
+/** Lowercase, no accents: "Dobavljač" → "dobavljac". */
+export const fold = (text: string) =>
+  text.normalize('NFD').replace(/\p{Diacritic}/gu, '').replace(/đ/gi, 'dj').toLowerCase().trim()
+
+/** Other words for statuses, so pasted sheets in Serbian or with "todo" still work (keys are folded). */
+const STATUS_ALIASES: Record<string, (typeof TASK_STATUSES)[number]> = {
+  todo: 'TO DO',
+  'za uraditi': 'TO DO',
+  'nije zapoceto': 'TO DO',
+  'u toku': 'IN PROGRESS',
+  'u radu': 'IN PROGRESS',
+  'in-progress': 'IN PROGRESS',
+  zavrseno: 'DONE',
+  gotovo: 'DONE',
+  uradjeno: 'DONE',
+}
+
+/**
+ * Turn text into a change for one task column, without saving it. Used by typing, pasting and fill down.
+ * Role and status accept any case and no accents (handy for pasting from Excel).
+ */
+export function parseTaskField(
+  col: CellRef['col'],
+  text: string,
+  dates: DateContext,
+): ParseResult<Partial<Task>> {
+  switch (col) {
+    case 'name':
+      return { ok: true, value: { name: text.trim() } }
+    case 'role': {
+      const t = fold(text)
+      const role = t === '' ? '' : roleNames.find((r) => fold(r) === t)
+      if (role === undefined) return { ok: false, error: 'Izaberite rolu sa liste' }
+      return { ok: true, value: { role } }
+    }
+    case 'status': {
+      const status = TASK_STATUSES.find((s) => fold(s) === fold(text)) ?? STATUS_ALIASES[fold(text)]
+      if (!status) return { ok: false, error: 'Izaberite status sa liste' }
+      return { ok: true, value: { status } }
+    }
+    case 'estimate': {
+      const r = parseDuration(text)
+      return r.ok ? { ok: true, value: { estimateMinutes: r.value }, note: r.note } : r
+    }
+    case 'date':
+    case 'deadline': {
+      const r = parseDate(text, dates)
+      return r.ok ? { ok: true, value: { [col]: r.value } } : r
+    }
+    default:
+      return { ok: false, error: 'Ovo polje se računa automatski' }
+  }
+}
+
 /** Save typed text into the cell. Returns an error (and saves nothing) if the text is invalid. */
 export function commitText(cell: CellRef, text: string): ParseResult<void> {
   const { kind, id } = parseRowKey(cell.row)
 
   if (kind === 'phase') {
+    if (cell.col !== 'name') return { ok: false, error: 'Ovo polje se računa automatski' }
     const name = text.trim()
     if (!name) return { ok: false, error: 'Naziv faze ne može biti prazan' }
     projectActions.renamePhase(id, name)
     return { ok: true, value: undefined }
   }
 
-  const update = (changes: Partial<Task>) => projectActions.updateTask(id, changes, cell.col)
-
-  switch (cell.col) {
-    case 'name':
-      update({ name: text.trim() })
-      return { ok: true, value: undefined }
-    case 'role': {
-      const t = text.trim().toLowerCase()
-      const role = t === '' ? '' : roleNames.find((r) => r.toLowerCase() === t)
-      if (role === undefined) return { ok: false, error: 'Izaberite rolu sa liste' }
-      update({ role })
-      return { ok: true, value: undefined }
-    }
-    case 'status': {
-      const status = TASK_STATUSES.find((s) => s.toLowerCase() === text.trim().toLowerCase())
-      if (!status) return { ok: false, error: 'Izaberite status sa liste' }
-      update({ status })
-      return { ok: true, value: undefined }
-    }
-    case 'estimate': {
-      const r = parseDuration(text)
-      if (!r.ok) return r
-      update({ estimateMinutes: r.value })
-      return { ok: true, value: undefined, note: r.note }
-    }
-    case 'date':
-    case 'deadline': {
-      const r = parseDate(text, dateContext(cell))
-      if (!r.ok) return r
-      update({ [cell.col]: r.value })
-      const task = getTask(cell)!
-      const note = task.deadline < task.date ? 'Deadline je pre datuma početka' : undefined
-      return { ok: true, value: undefined, note }
-    }
-    default:
-      return { ok: false, error: 'Ovo polje se računa automatski' }
-  }
+  const isDate = cell.col === 'date' || cell.col === 'deadline'
+  const r = parseTaskField(cell.col, text, isDate ? dateContext(cell) : { current: '', relativeTo: '' })
+  if (!r.ok) return r
+  projectActions.updateTask(id, r.value, cell.col)
+  const task = getTask(cell)!
+  const note = isDate && task.deadline < task.date ? 'Deadline je pre datuma početka' : r.note
+  return { ok: true, value: undefined, note }
 }
 
 /** Delete key: clear the cell where that makes sense. */

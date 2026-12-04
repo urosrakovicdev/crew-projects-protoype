@@ -139,7 +139,7 @@ Works both ways with Excel and Google Sheets (tab-separated text).
 | Copy rows (all columns) | Select rows, then Ctrl+C | ✅ |
 | Paste a value | Ctrl+V on a cell: same rules as typing (e.g. `2:13` → 02:15, `graphic designer` → Graphic Designer) | ✅ |
 | Paste a block | Ctrl+V: fills cells to the right and rows below, like Excel. Rows that don't fit become new tasks at the end of the phase | ✅ |
-| Paste rows from Excel as new tasks | Ctrl+V on a phase row (added at the end of the phase) | ✅ |
+| Paste rows from Excel as new tasks | Ctrl+V on a phase row (added at the end of the phase; a single value becomes one new task) | ✅ |
 | Insert pasted rows below, without overwriting | Ctrl+Shift+V | ✅ |
 | Same value into many rows | Select rows, then Ctrl+V on one of them (fills that column, e.g. set one role on 10 tasks) | ✅ |
 | Fill down from the task above | Ctrl+D | ✅ |
@@ -149,3 +149,4 @@ Notes:
 - EUR/h and price are calculated, so pasted values skip them: a sheet with *Task, Rola, Status, Procena, Datum, Deadline* pastes straight in. Rows copied from this table (all columns) also paste back correctly.
 - Roles and statuses are recognised without caring about case or accents; statuses also accept *u toku*, *u radu*, *završeno*, *gotovo*, *za uraditi*, *todo*.
 - Values that can't be read are skipped, and a short message says how many. A whole paste is one Ctrl+Z.
+- Excel cells with line breaks paste as one cell (the line break becomes a space). Pasting with no text on the clipboard (e.g. an image) does nothing.

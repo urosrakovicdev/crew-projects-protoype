@@ -94,7 +94,8 @@ Status: ✅ done · 🚧 in progress · ⬜ not started
   - Ctrl+V overwrites like Excel (overflow rows become new tasks); Ctrl+Shift+V inserts below; on a phase row it appends. One value + selected rows fills that column in all of them (a quick "bulk change role").
   - Pasted values skip the calculated columns unless the rows have every column (rows copied from this table).
   - The cell parsers were split out (`parseTaskField`) so typing, pasting and fill down share the same rules. Status accepts Serbian words (u toku, završeno…).
-  - The whole paste is one undo step (`applyTaskEdits`). 74 automated store checks.
+  - The whole paste is one undo step (`applyTaskEdits`).
+  - **Code review fixes:** an empty clipboard (e.g. an image) no longer clears cells; Ctrl+Shift+V only affects a paste right after it; one value pasted on a phase row adds a task instead of renaming the phase; Excel cells with line breaks or quotes are read correctly (and copied with Excel quoting); rows added by a paste take their dates from the row above as changed by that same paste; `+2` in Datum counts from the previous task, like typing; copy on a phase total leaves the clipboard alone; copy/paste are caught on the document so they work regardless of where the browser sends them; "today" is the local date (also for new tasks). 86 automated store checks.
 
 ---
 

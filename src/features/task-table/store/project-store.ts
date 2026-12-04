@@ -1,6 +1,7 @@
 import { applyPatches, enablePatches, produceWithPatches, type Draft, type Patch } from 'immer'
 import { create } from 'zustand'
 import { initialDoc } from '../mock-data'
+import { toIso } from '../parse'
 import type { ProjectDoc, Task, TaskStatus } from '../types'
 import type { CellRef } from './grid-ui-store'
 
@@ -169,7 +170,7 @@ export const projectActions = {
     const { doc } = useProjectStore.getState()
     const taskIds = doc.phases[phaseId].taskIds
     const neighbour = doc.tasks[taskIds[Math.max(0, index - 1)]] ?? doc.tasks[taskIds[0]]
-    const today = new Date().toISOString().slice(0, 10)
+    const today = toIso(new Date()) // local date, not UTC
     const task: Task = {
       id,
       name: '',
@@ -285,9 +286,8 @@ export const projectActions = {
     insert: { phaseId: string; index?: number; tasks: Partial<Omit<Task, 'id'>>[] } | null,
     focus: CellRef,
   ): string[] {
-    const { doc } = useProjectStore.getState()
     const newIds = (insert?.tasks ?? []).map(() => newId())
-    const today = new Date().toISOString().slice(0, 10)
+    const today = toIso(new Date()) // local date, not UTC
     commit(
       label,
       (d) => {
@@ -295,7 +295,8 @@ export const projectActions = {
         if (!insert) return
         const ids = d.phases[insert.phaseId].taskIds
         const at = insert.index ?? ids.length
-        let last = doc.tasks[ids[at - 1] ?? ''] ?? doc.tasks[ids[0] ?? '']
+        // Read from the draft, so dates changed by this same paste are used.
+        let last: Task | undefined = d.tasks[ids[at - 1] ?? ''] ?? d.tasks[ids[0] ?? '']
         insert.tasks.forEach((init, i) => {
           const task: Task = {
             id: newIds[i],

@@ -456,6 +456,47 @@ function ActiveCellFocus({ gridRef }: { gridRef: RefObject<HTMLDivElement | null
   return null
 }
 
+/**
+ * Ctrl+C / Ctrl+V on the selected cell. Listened for on the document: when the focused element
+ * isn't editable, browsers may send copy/paste to the body or to an old text selection rather
+ * than to the focused cell. We act whenever focus is on one of our cells (not while editing:
+ * the input then copies and pastes its own text).
+ */
+function useGridClipboard(gridRef: RefObject<HTMLDivElement | null>) {
+  useEffect(() => {
+    const ours = () => {
+      const focused = document.activeElement
+      return (
+        !useGridUi.getState().editing &&
+        focused instanceof HTMLElement &&
+        focused.getAttribute('role') === 'gridcell' &&
+        !!gridRef.current?.contains(focused)
+      )
+    }
+    function onCopy(e: ClipboardEvent) {
+      if (!ours() || !e.clipboardData) return
+      const copied = copyText()
+      if (!copied) return
+      e.preventDefault()
+      e.clipboardData.setData('text/plain', copied.text)
+      const { active } = useGridUi.getState()
+      if (active) gridUiActions.showHint(active, copied.message)
+    }
+    function onPaste(e: ClipboardEvent) {
+      const insert = takeInsertPaste()
+      if (!ours() || !e.clipboardData) return
+      e.preventDefault()
+      pasteText(e.clipboardData.getData('text/plain'), { insert })
+    }
+    document.addEventListener('copy', onCopy)
+    document.addEventListener('paste', onPaste)
+    return () => {
+      document.removeEventListener('copy', onCopy)
+      document.removeEventListener('paste', onPaste)
+    }
+  }, [gridRef])
+}
+
 /** Undo/redo also work when focus is outside the table (e.g. after clicking a button). */
 function useGlobalUndoRedo(gridRef: RefObject<HTMLDivElement | null>) {
   useEffect(() => {
@@ -476,6 +517,7 @@ export function TaskTable() {
   const phaseOrder = useProjectStore((s) => s.doc.phaseOrder)
   const gridRef = useRef<HTMLDivElement>(null)
   useGlobalUndoRedo(gridRef)
+  useGridClipboard(gridRef)
 
   return (
     <div className="w-[1260px] text-tt-text">
@@ -484,22 +526,6 @@ export function TaskTable() {
         role="treegrid"
         aria-label="Tabela zadataka"
         onKeyDown={handleGridKeyDown}
-        onCopy={(e) => {
-          // While editing, the input copies its own text.
-          if (useGridUi.getState().editing || !e.currentTarget.contains(e.target as Node)) return
-          const copied = copyText()
-          if (!copied) return
-          e.preventDefault()
-          e.clipboardData.setData('text/plain', copied.text)
-          const { active } = useGridUi.getState()
-          if (active) gridUiActions.showHint(active, copied.message)
-        }}
-        onPaste={(e) => {
-          const insert = takeInsertPaste()
-          if (useGridUi.getState().editing || !e.currentTarget.contains(e.target as Node)) return
-          e.preventDefault()
-          pasteText(e.clipboardData.getData('text/plain'), { insert })
-        }}
       >
         <HeaderRow />
         <TaskDndProvider gridRef={gridRef}>

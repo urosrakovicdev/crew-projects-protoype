@@ -12,8 +12,8 @@ Status: ✅ done · 🚧 in progress · ⬜ not started
 | 3 | Inline editing (type-to-edit, autocomplete, time and date input) | ✅ |
 | 4 | Right-click menu + inserting rows between rows | ✅ |
 | 5 | Bulk selection + floating action bar + undo toast | ✅ |
-| 6 | Drag & drop (within and between phases) | ⬜ next |
-| 7 | Extras: copy and paste (incl. from Excel), fill down | ⬜ |
+| 6 | Drag & drop (within and between phases) | ✅ |
+| 7 | Extras: copy and paste (incl. from Excel), fill down | ⬜ next |
 
 ---
 
@@ -76,9 +76,15 @@ Status: ✅ done · 🚧 in progress · ⬜ not started
   - Fixed: keys pressed while a popup was closing reached the table through React portals and ran twice; the table now ignores keys from outside its cells.
   - The ➕ insert strip between rows was made thinner so it doesn't steal clicks on the row-number checkbox.
 
-## 6. Drag & drop ⬜
+## 6. Drag & drop ✅
 - dnd-kit. Drag by the ≡ handle, within a phase and between phases; also works for multiple selected rows.
 - Keyboard alternative already exists (Alt+Shift+↑/↓).
+- **As built** (`task-dnd.tsx`):
+  - dnd-kit (`@dnd-kit/core`) runs the drag: pointer tracking, the floating preview, auto-scroll near the edges.
+  - The drop spot comes from the row under the pointer (upper/lower half), shown as a purple line. Rows don't shuffle while dragging, which keeps the long table calm and the sticky phase rows simple.
+  - Nothing changes until the drop; the drop is one undo step (`moveTasksBefore`), and dropping in place adds nothing to history. 58 automated store checks.
+  - Dragging a selected row moves the whole selection, in table order. Hovering a collapsed phase for 0.6 s opens it.
+  - Phases themselves can't be dragged yet (their ≡ is inert).
 
 ## 7. Extras ⬜
 - Copy/paste cells and rows; paste rows from Excel (tab-separated).

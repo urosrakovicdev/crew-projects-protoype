@@ -1,3 +1,4 @@
+import { useDraggable } from '@dnd-kit/core'
 import { CheckIcon, MinusIcon } from 'lucide-react'
 import { memo, useEffect, useMemo, useRef, type MouseEvent, type ReactNode, type RefObject } from 'react'
 import { useShallow } from 'zustand/react/shallow'
@@ -20,6 +21,7 @@ import {
 } from './store/grid-ui-store'
 import { projectActions, useProjectStore } from './store/project-store'
 import { StatusBadge } from './status-badge'
+import { TaskDndProvider, useDragUi } from './task-dnd'
 import { formatDate, formatDuration, formatMoney, summarizeTasks } from './utils'
 
 const pad = (n: number, len: number) => String(n).padStart(len, '0')
@@ -78,9 +80,21 @@ function GridCell({
 
 const numeric = 'justify-end px-2.5 text-right tabular-nums'
 
-function DragHandle() {
+function DragHandle({ grip }: { grip?: ReturnType<typeof useDraggable> }) {
   return (
-    <div className="flex h-10 items-center justify-center border-b border-tt-line" aria-hidden>
+    <div
+      ref={grip?.setActivatorNodeRef}
+      {...grip?.attributes}
+      {...grip?.listeners}
+      tabIndex={-1}
+      aria-label={grip ? 'Prevuci za pomeranje (ili Alt+Shift+↑/↓)' : undefined}
+      aria-hidden={grip ? undefined : true}
+      title={grip ? 'Prevuci za pomeranje' : undefined}
+      className={cn(
+        'flex h-10 touch-none items-center justify-center border-b border-tt-line',
+        grip && 'cursor-grab active:cursor-grabbing',
+      )}
+    >
       <div className="flex w-5 flex-col gap-[3px] pl-0.5">
         <span className="h-0.5 bg-tt-text-muted" />
         <span className="h-0.5 bg-tt-text-muted" />
@@ -305,6 +319,8 @@ const TaskRow = memo(function TaskRow({
   const task = useProjectStore((s) => s.doc.tasks[taskId])
   const selected = useGridUi((s) => !!s.selected[taskId])
   const showBox = useGridUi(anySelected)
+  const grip = useDraggable({ id: taskId })
+  const isDragged = useDragUi((s) => !!s.dragging?.includes(taskId))
   if (!task) return null
   const row = rowKeyOf.task(taskId)
   const cell = (col: ColumnKey, className: string, children: ReactNode) => (
@@ -315,13 +331,19 @@ const TaskRow = memo(function TaskRow({
 
   return (
     <div
-      className={cn(ROW_GRID, 'group/row relative text-xs', selected ? 'bg-tt-button/8' : 'bg-tt-row')}
+      ref={grip.setNodeRef}
+      className={cn(
+        ROW_GRID,
+        'group/row relative text-xs',
+        selected ? 'bg-tt-button/8' : 'bg-tt-row',
+        isDragged && 'opacity-40',
+      )}
       role="row"
       aria-selected={selected}
       data-row={row}
     >
       <InsertGap phaseId={phaseId} index={index + 1} />
-      <DragHandle />
+      <DragHandle grip={grip} />
       <SelectCell
         label={
           <>
@@ -456,11 +478,13 @@ export function TaskTable() {
     <div className="w-[1260px] text-tt-text">
       <div ref={gridRef} role="treegrid" aria-label="Tabela zadataka" onKeyDown={handleGridKeyDown}>
         <HeaderRow />
-        <GridContextMenu>
-          {phaseOrder.map((id, i) => (
-            <PhaseGroup key={id} phaseId={id} number={i + 1} />
-          ))}
-        </GridContextMenu>
+        <TaskDndProvider gridRef={gridRef}>
+          <GridContextMenu>
+            {phaseOrder.map((id, i) => (
+              <PhaseGroup key={id} phaseId={id} number={i + 1} />
+            ))}
+          </GridContextMenu>
+        </TaskDndProvider>
       </div>
       <AddPhaseRow />
       <ActiveCellFocus gridRef={gridRef} />

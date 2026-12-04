@@ -239,6 +239,42 @@ export const projectActions = {
     )
   },
 
+  /**
+   * Drag & drop: put `taskIds` (kept in table order) into `toPhaseId`, just before `beforeId`
+   * (null = at the end). One undo step; does nothing if the order wouldn't change.
+   */
+  moveTasksBefore(taskIds: string[], toPhaseId: string, beforeId: string | null) {
+    const { doc } = useProjectStore.getState()
+    if (taskIds.length === 0 || !doc.phases[toPhaseId]) return
+    const moving = new Set(taskIds)
+    const ordered = doc.phaseOrder.flatMap((pid) => doc.phases[pid].taskIds.filter((id) => moving.has(id)))
+    // If the drop spot is one of the moved tasks, anchor on the next task that stays.
+    const targetIds = doc.phases[toPhaseId].taskIds
+    let anchor = beforeId
+    if (anchor && moving.has(anchor)) {
+      anchor = targetIds.slice(targetIds.indexOf(anchor)).find((id) => !moving.has(id)) ?? null
+    }
+    const rest = targetIds.filter((id) => !moving.has(id))
+    const at = anchor ? rest.indexOf(anchor) : rest.length
+    const nextTarget = [...rest.slice(0, at), ...ordered, ...rest.slice(at)]
+    const sameOrder =
+      nextTarget.length === targetIds.length && nextTarget.every((id, i) => id === targetIds[i])
+    if (sameOrder) return
+
+    commit(
+      taskIds.length === 1 ? 'Pomeri task' : `Pomeri ${taskIds.length} taskova`,
+      (d) => {
+        for (const pid of d.phaseOrder) {
+          if (pid !== toPhaseId && d.phases[pid].taskIds.some((id) => moving.has(id))) {
+            d.phases[pid].taskIds = d.phases[pid].taskIds.filter((id) => !moving.has(id))
+          }
+        }
+        d.phases[toPhaseId].taskIds = nextTarget
+      },
+      { row: `t:${ordered[0]}`, col: 'name' },
+    )
+  },
+
   updateTask(taskId: string, changes: Partial<Omit<Task, 'id'>>, focusCol: CellRef['col'] = 'name') {
     commit(
       'Izmena taska',

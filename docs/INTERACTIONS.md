@@ -43,7 +43,11 @@ The table works like a spreadsheet: one cell is always selected (purple outline)
 | Insert between two rows with the mouse | Hover the line between rows in the left gutter (≡ / # columns) → ➕, click | ✅ |
 | Task menu: insert above/below, duplicate, status ▸, move to phase ▸, move up/down, delete | Right-click the task, or Shift+F10 / Menu key on the selected cell | ✅ |
 | Use the menu from the keyboard | ↑ ↓ to choose, → opens a submenu, Enter runs it, Esc closes (focus returns to the cell) | ✅ |
-| Reorder by dragging (also between phases) | Drag the ≡ handle | 🔜 |
+| Reorder by dragging (also between phases) | Drag the ≡ handle; a purple line shows where it will land | ✅ |
+| Drag several tasks at once | Select them, then drag any selected row's ≡ | ✅ |
+| Drop into a collapsed phase | Drop on the phase row (goes to the end), or hover it for a moment to open it | ✅ |
+| Drop at the start of a phase / end of the previous one | Lower / upper half of the phase row | ✅ |
+| Cancel a drag | Esc while dragging | ✅ |
 | Add a task at the end of a phase | Enter while editing the last task (keep typing rows) | ✅ |
 
 ## Editing cells

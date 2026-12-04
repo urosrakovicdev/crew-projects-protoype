@@ -93,7 +93,7 @@ function isDeleteShortcut(e: ReactKeyboardEvent, mod: boolean) {
   return e.key === '-' || e.code === 'Minus' || e.code === 'NumpadSubtract'
 }
 
-function moveTaskBy(taskId: string, delta: -1 | 1) {
+export function moveTaskBy(taskId: string, delta: -1 | 1) {
   const { doc } = useProjectStore.getState()
   const phaseId = phaseOfTask(taskId)
   if (!phaseId) return

@@ -83,6 +83,28 @@ export const gridUiActions = {
     hintTimer = setTimeout(() => useGridUi.setState({ hint: null }), 2500)
   },
 
+  setAllCollapsed(collapsed: boolean) {
+    const { phaseOrder } = useProjectStore.getState().doc
+    const { active } = useGridUi.getState()
+    let nextActive = active
+    if (collapsed && active?.row.startsWith('t:')) {
+      const phaseId = phaseOrder.find((pid) =>
+        useProjectStore.getState().doc.phases[pid].taskIds.includes(active.row.slice(2)),
+      )
+      if (phaseId) nextActive = { row: rowKeyOf.phase(phaseId), col: active.col }
+    }
+    useGridUi.setState({
+      collapsed: Object.fromEntries(phaseOrder.map((pid) => [pid, collapsed])),
+      active: nextActive,
+    })
+  },
+
+  /** Put DOM focus back on the selected cell (e.g. after a menu closes). */
+  refocusActive() {
+    const { active, editing } = useGridUi.getState()
+    if (active && !editing) useGridUi.setState({ active: { ...active }, forceFocus: true })
+  },
+
   setCollapsed(phaseId: string, collapsed: boolean) {
     const { active, collapsed: map } = useGridUi.getState()
     let nextActive = active

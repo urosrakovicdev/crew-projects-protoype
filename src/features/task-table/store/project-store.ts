@@ -113,7 +113,8 @@ export function phaseOfTask(taskId: string): string | undefined {
 // ── Actions ─────────────────────────────────────────────────────────────────
 
 export const projectActions = {
-  addPhase(): string {
+  /** Add an empty phase at `index` (default: at the end). */
+  addPhase(index?: number): string {
     const id = newId()
     const { doc } = useProjectStore.getState()
     const owner = doc.phases[doc.phaseOrder[0]]?.owner ?? { name: '', avatarUrl: '' }
@@ -121,9 +122,43 @@ export const projectActions = {
       'Nova faza',
       (d) => {
         d.phases[id] = { id, name: 'Nova faza', owner, taskIds: [] }
-        d.phaseOrder.push(id)
+        d.phaseOrder.splice(index ?? d.phaseOrder.length, 0, id)
       },
       { row: `p:${id}`, col: 'name' },
+    )
+    return id
+  },
+
+  /** Delete a phase together with its tasks (one undo step brings everything back). */
+  deletePhase(phaseId: string) {
+    const { doc } = useProjectStore.getState()
+    const phase = doc.phases[phaseId]
+    if (!phase) return
+    commit(
+      `Obriši fazu „${phase.name}”`,
+      (d) => {
+        d.phases[phaseId].taskIds.forEach((tid) => delete d.tasks[tid])
+        delete d.phases[phaseId]
+        d.phaseOrder.splice(d.phaseOrder.indexOf(phaseId), 1)
+      },
+      { row: `p:${phaseId}`, col: 'name' },
+    )
+  },
+
+  /** Insert a copy of the task right below it. Returns the copy's id. */
+  duplicateTask(taskId: string): string | undefined {
+    const { doc } = useProjectStore.getState()
+    const phaseId = findPhaseOf(doc, taskId)
+    if (!phaseId) return
+    const id = newId()
+    commit(
+      'Dupliraj task',
+      (d) => {
+        d.tasks[id] = { ...d.tasks[taskId], id }
+        const ids = d.phases[phaseId].taskIds
+        ids.splice(ids.indexOf(taskId) + 1, 0, id)
+      },
+      { row: `t:${id}`, col: 'name' },
     )
     return id
   },

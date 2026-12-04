@@ -10,8 +10,8 @@ Status: ✅ done · 🚧 in progress · ⬜ not started
 | 1 | Data store + undo/redo + sticky header | ✅ |
 | 2 | Excel-style keyboard navigation | ✅ |
 | 3 | Inline editing (type-to-edit, autocomplete, time and date input) | ✅ |
-| 4 | Right-click menu + inserting rows between rows | ⬜ next |
-| 5 | Bulk selection + floating action bar + undo toast | ⬜ |
+| 4 | Right-click menu + inserting rows between rows | ✅ |
+| 5 | Bulk selection + floating action bar + undo toast | ⬜ next |
 | 6 | Drag & drop (within and between phases) | ⬜ |
 | 7 | Extras: copy and paste (incl. from Excel), fill down | ⬜ |
 
@@ -51,10 +51,17 @@ Status: ✅ done · 🚧 in progress · ⬜ not started
   - In role/status, Enter with nothing typed keeps the value; Delete clears a role.
   - Typing on a calculated cell shows a note. A deadline before the start date is shown in red.
 
-## 4. Context menu + insert between rows ⬜
-- Right-click a task: insert above/below, duplicate, change status ▸, move to phase ▸, delete.
-- Right-click a phase: add task, rename, collapse all / expand all, delete phase.
+## 4. Context menu + insert between rows ✅
+- Right-click a task: insert above/below, duplicate, change status ▸, move to phase ▸, move up/down, delete.
+- Right-click a phase: add task at start/end, rename, insert phase above/below, collapse/expand this or all, delete phase.
 - Hover the line between two rows → ➕ to insert there.
+- **As built:**
+  - One shared menu for the whole table (`grid-context-menu.tsx`, shadcn ContextMenu on Base UI), filled in for the row that was right-clicked. Rows carry `data-row` / `data-col` so the menu knows the target.
+  - Right-click also selects that cell; when the menu closes, focus goes back to it. Shift+F10 / Menu key opens it from the keyboard.
+  - While editing a cell, the browser's own menu is shown (copy/paste in the input).
+  - Shortcuts are shown next to menu items, so the menu also teaches the keyboard.
+  - No confirmation dialog for deleting a phase: the item shows how many tasks go with it, and Ctrl+Z restores everything in one step.
+  - New store actions: `addPhase(index)`, `deletePhase`, `duplicateTask` (46 automated store checks).
 
 ## 5. Bulk selection ⬜
 - Click the row number to select; Shift+click range; Ctrl+click toggle; Space from the keyboard.
@@ -83,6 +90,7 @@ Status: ✅ done · 🚧 in progress · ⬜ not started
 | 2026-12-04 | Header design deferred; provisional header for now |
 | 2026-12-04 | Calendar is driven from the date input (arrows move the date), not by focusing the calendar |
 | 2026-12-04 | Role/status search ignores accents (dobavljac → Dobavljač) |
+| 2026-12-04 | Deleting (even a whole phase) never asks "Are you sure?"; undo is the safety net |
 
 ## Notes for the real API (later)
 - Use client-generated IDs (UUIDs) so new rows can be referenced before the server responds.

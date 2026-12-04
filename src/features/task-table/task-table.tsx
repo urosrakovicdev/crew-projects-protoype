@@ -6,6 +6,7 @@ import { cn } from '@/lib/utils'
 import { editorFor, editText } from './cell-model'
 import { COLUMN_LABELS, ROW_GRID, type ColumnKey } from './columns'
 import { CellEditor, CellMessage } from './editors'
+import { GridContextMenu } from './grid-context-menu'
 import { handleGridKeyDown, handleUndoRedoKey } from './keyboard'
 import { priceFor, rateFor } from './roles'
 import {
@@ -46,6 +47,7 @@ function GridCell({
   return (
     <div
       id={cellDomId({ row, col })}
+      data-col={col}
       role="gridcell"
       tabIndex={isActive && !isEditing ? 0 : -1}
       aria-selected={isActive}
@@ -119,10 +121,42 @@ function HeaderRow() {
   )
 }
 
+const NO_TASKS: string[] = []
+
+/**
+ * Hover the line between two rows in the left gutter → a ➕ appears; click to insert a task there.
+ * Sits on the bottom edge of a row: on a phase row it inserts at the top of the phase.
+ */
+function InsertGap({ phaseId, index }: { phaseId: string; index: number }) {
+  function insert() {
+    if (useGridUi.getState().collapsed[phaseId]) gridUiActions.setCollapsed(phaseId, false)
+    const id = projectActions.insertTask(phaseId, index)
+    gridUiActions.setActive({ row: rowKeyOf.task(id), col: 'name' }, { focus: true })
+  }
+  return (
+    <div className="group/gap absolute -bottom-[6px] left-0 z-[5] h-3 w-[90px] cursor-pointer" onClick={insert}>
+      <div className="pointer-events-none absolute top-1/2 left-0 h-0.5 w-[1260px] -translate-y-1/2 bg-tt-button opacity-0 transition-opacity group-hover/gap:opacity-100" />
+      <button
+        type="button"
+        tabIndex={-1}
+        aria-label="Ubaci task ovde"
+        title="Ubaci task ovde"
+        className="absolute top-1/2 left-[36px] flex size-[18px] -translate-y-1/2 cursor-pointer items-center justify-center rounded-full bg-tt-button text-sm leading-none text-white opacity-0 transition-opacity group-hover/gap:opacity-100"
+      >
+        +
+      </button>
+    </div>
+  )
+}
+
 function PhaseRow({ phaseId, phaseNo }: { phaseId: string; phaseNo: string }) {
   const phase = useProjectStore((s) => s.doc.phases[phaseId])
-  const tasks = useProjectStore(useShallow((s) => s.doc.phases[phaseId].taskIds.map((id) => s.doc.tasks[id])))
+  // Guarded: right after a phase is deleted, selectors can run once before the row unmounts.
+  const tasks = useProjectStore(
+    useShallow((s) => (s.doc.phases[phaseId]?.taskIds ?? []).map((id) => s.doc.tasks[id]).filter(Boolean)),
+  )
   const summary = useMemo(() => summarizeTasks(tasks), [tasks])
+  if (!phase) return null
   const row = rowKeyOf.phase(phaseId)
   const cell = (col: ColumnKey, className: string, children: ReactNode) => (
     <GridCell row={row} col={col} className={cn('scroll-mt-10', className)}>
@@ -131,7 +165,12 @@ function PhaseRow({ phaseId, phaseNo }: { phaseId: string; phaseNo: string }) {
   )
 
   return (
-    <div className={cn(ROW_GRID, 'sticky top-10 z-10 bg-tt-phase text-xs font-bold')} role="row">
+    <div
+      className={cn(ROW_GRID, 'sticky top-10 z-10 bg-tt-phase text-xs font-bold')}
+      role="row"
+      data-row={row}
+    >
+      <InsertGap phaseId={phaseId} index={0} />
       <DragHandle />
       <div className={cn(cellBase, 'justify-center text-sm')}>{phaseNo}</div>
       {cell(
@@ -174,10 +213,12 @@ function PhaseRow({ phaseId, phaseNo }: { phaseId: string; phaseNo: string }) {
 
 const TaskRow = memo(function TaskRow({
   taskId,
+  phaseId,
   phaseNo,
   index,
 }: {
   taskId: string
+  phaseId: string
   phaseNo: string
   index: number
 }) {
@@ -191,7 +232,8 @@ const TaskRow = memo(function TaskRow({
   )
 
   return (
-    <div className={cn(ROW_GRID, 'bg-tt-row text-xs')} role="row">
+    <div className={cn(ROW_GRID, 'relative bg-tt-row text-xs')} role="row" data-row={row}>
+      <InsertGap phaseId={phaseId} index={index + 1} />
       <DragHandle />
       <div className={cn(cellBase, 'justify-center')}>
         <span>
@@ -225,7 +267,7 @@ const TaskRow = memo(function TaskRow({
 })
 
 const PhaseGroup = memo(function PhaseGroup({ phaseId, number }: { phaseId: string; number: number }) {
-  const taskIds = useProjectStore((s) => s.doc.phases[phaseId].taskIds)
+  const taskIds = useProjectStore((s) => s.doc.phases[phaseId]?.taskIds ?? NO_TASKS)
   const collapsed = useGridUi((s) => !!s.collapsed[phaseId])
   const phaseNo = pad(number, 2)
 
@@ -238,7 +280,7 @@ const PhaseGroup = memo(function PhaseGroup({ phaseId, number }: { phaseId: stri
       <PhaseRow phaseId={phaseId} phaseNo={phaseNo} />
       <CollapsibleContent>
         {taskIds.map((id, i) => (
-          <TaskRow key={id} taskId={id} phaseNo={phaseNo} index={i} />
+          <TaskRow key={id} taskId={id} phaseId={phaseId} phaseNo={phaseNo} index={i} />
         ))}
       </CollapsibleContent>
     </Collapsible>
@@ -318,9 +360,11 @@ export function TaskTable() {
     <div className="w-[1260px] text-tt-text">
       <div ref={gridRef} role="treegrid" aria-label="Tabela zadataka" onKeyDown={handleGridKeyDown}>
         <HeaderRow />
-        {phaseOrder.map((id, i) => (
-          <PhaseGroup key={id} phaseId={id} number={i + 1} />
-        ))}
+        <GridContextMenu>
+          {phaseOrder.map((id, i) => (
+            <PhaseGroup key={id} phaseId={id} number={i + 1} />
+          ))}
+        </GridContextMenu>
       </div>
       <AddPhaseRow />
       <ActiveCellFocus gridRef={gridRef} />

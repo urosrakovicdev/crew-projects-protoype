@@ -100,15 +100,19 @@ The table works like a spreadsheet: one cell is always selected (purple outline)
 Invalid input (e.g. `32`, `31.11`) stays in the cell with a red outline and a message, so nothing is lost.
 A deadline earlier than the start date is shown in red, with a note.
 
-## Selecting many tasks 🔜
+## Selecting many tasks
 
-| Action | How |
-|---|---|
-| Select a task | Click its row number, or Space |
-| Select a range | Shift+click |
-| Add / remove one | Ctrl+click |
-| Change status of all selected | Floating action bar |
-| Delete all selected | Floating action bar or Ctrl+− |
+The selection is separate from the selected cell: you can keep moving around and editing while rows stay selected.
+
+| Action | How | Status |
+|---|---|---|
+| Select / unselect a task | Click its row number (it turns into a checkbox on hover), or Shift+Space | ✅ |
+| Select a range | Shift+click another row number, or Shift+↑ / Shift+↓ | ✅ |
+| Select all tasks of a phase | Click the phase number, or Shift+Space on the phase row | ✅ |
+| Select all / clear | Checkbox in the header, Ctrl+A / Esc | ✅ |
+| Change status of all selected | One click on a status in the floating bar, or right-click a selected row → Status | ✅ |
+| Move all selected to another phase | Floating bar → "Premesti u fazu", or right-click → Premesti u fazu | ✅ |
+| Delete all selected | Delete, the floating bar, or right-click → Obriši | ✅ |
 
 ## Undo & safety
 
@@ -118,7 +122,8 @@ A deadline earlier than the start date is shown in red, with a note.
 | Redo | Ctrl+Y or Ctrl+Shift+Z | ✅ |
 | Undo jumps to what changed | Automatic (also expands the phase) | ✅ |
 | One action = one undo (e.g. 20 rows changed together) | Automatic | ✅ |
-| "Undo" button after deleting | Toast message | 🔜 |
+| "Undo" button after deleting | A message at the bottom left with "Poništi" (stays 10 s, longer while the mouse is over it) | ✅ |
+| No "Are you sure?" dialogs | Deleting is instant; undo is the safety net | ✅ |
 
 ## Copy & paste 🔜
 

@@ -11,8 +11,8 @@ Status: ✅ done · 🚧 in progress · ⬜ not started
 | 2 | Excel-style keyboard navigation | ✅ |
 | 3 | Inline editing (type-to-edit, autocomplete, time and date input) | ✅ |
 | 4 | Right-click menu + inserting rows between rows | ✅ |
-| 5 | Bulk selection + floating action bar + undo toast | ⬜ next |
-| 6 | Drag & drop (within and between phases) | ⬜ |
+| 5 | Bulk selection + floating action bar + undo toast | ✅ |
+| 6 | Drag & drop (within and between phases) | ⬜ next |
 | 7 | Extras: copy and paste (incl. from Excel), fill down | ⬜ |
 
 ---
@@ -63,10 +63,18 @@ Status: ✅ done · 🚧 in progress · ⬜ not started
   - No confirmation dialog for deleting a phase: the item shows how many tasks go with it, and Ctrl+Z restores everything in one step.
   - New store actions: `addPhase(index)`, `deletePhase`, `duplicateTask` (46 automated store checks).
 
-## 5. Bulk selection ⬜
-- Click the row number to select; Shift+click range; Ctrl+click toggle; Space from the keyboard.
-- Floating bar: change status, delete, (later: change role, shift dates).
+## 5. Bulk selection ✅
+- Click the row number to select (it becomes a checkbox on hover); Shift+click for a range; the phase number selects the whole phase; the header checkbox selects all.
+- Keyboard: Shift+Space, Shift+↑/↓, Ctrl+A, Esc, Delete.
+- Floating bar: one-click status, move to phase, delete, clear. (Later: change role, shift dates.)
 - Deleting shows an "Undo" toast instead of a confirmation dialog.
+- **As built:**
+  - Selection lives in the UI store (not in undo history); deleted tasks drop out of it automatically.
+  - Right-click on a selected row acts on the whole selection (the menu shows the count).
+  - Bulk move to a phase is one undo step (`moveTasksToPhase`). 52 automated store checks.
+  - The toast hides as soon as anything else changes, so its "Poništi" always undoes exactly the delete it describes.
+  - Fixed: keys pressed while a popup was closing reached the table through React portals and ran twice; the table now ignores keys from outside its cells.
+  - The ➕ insert strip between rows was made thinner so it doesn't steal clicks on the row-number checkbox.
 
 ## 6. Drag & drop ⬜
 - dnd-kit. Drag by the ≡ handle, within a phase and between phases; also works for multiple selected rows.

@@ -1,4 +1,5 @@
 import type { KeyboardEvent as ReactKeyboardEvent } from 'react'
+import { deleteTasksWithUndo, targetTaskIds } from './bulk'
 import { clearCell, editorFor, editText } from './cell-model'
 import { COLUMNS } from './columns'
 import { stepDuration } from './parse'
@@ -6,6 +7,7 @@ import {
   gridUiActions,
   parseRowKey,
   rowKeyOf,
+  selectedTaskIds,
   useGridUi,
   visibleRows,
   type CellRef,
@@ -40,6 +42,11 @@ import {
  *   Enter / F2         edit the current value      Backspace   start editing, empty
  *   Delete             clear the cell (task name, role, estimate)
  *   Alt+↑ / Alt+↓      estimate ±15 min             Alt+↓ on a date   open the calendar
+ *
+ * Bulk selection (see bulk-bar.tsx for the floating bar):
+ *   Shift+Space        select / unselect the row (on a phase row: all its tasks)
+ *   Shift+↑ / Shift+↓  extend the selection        Ctrl+A   select all tasks
+ *   Delete / Ctrl+-    delete the selected tasks   Esc      clear the selection
  */
 
 const PAGE = 10
@@ -158,6 +165,8 @@ function isPrintableKey(e: ReactKeyboardEvent) {
 
 /** Keydown handler for the grid container. */
 export function handleGridKeyDown(e: ReactKeyboardEvent) {
+  // Keys from popups (menus, dropdowns) reach us through React portals: those are not ours.
+  if (!(e.currentTarget as Node).contains(e.target as Node)) return
   // While a cell is being edited, its editor handles all keys.
   if (useGridUi.getState().editing) return
   if (handleUndoRedoKey(e)) return
@@ -176,6 +185,41 @@ export function handleGridKeyDown(e: ReactKeyboardEvent) {
     gridUiActions.setActive({ row: rows[clampedRow], col: COLUMNS[clampedCol] })
   }
   const handled = () => e.preventDefault()
+
+  // ── Bulk selection ──
+  const hasSelection = Object.keys(useGridUi.getState().selected).length > 0
+  if (e.key === ' ' && e.shiftKey && !mod && !e.altKey) {
+    handled()
+    if (kind === 'task') gridUiActions.toggleSelected(id)
+    else gridUiActions.togglePhaseSelected(id)
+    return
+  }
+  if (e.shiftKey && !mod && !e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
+    handled()
+    const delta = e.key === 'ArrowUp' ? -1 : 1
+    if (!useGridUi.getState().selectionAnchor && kind === 'task') gridUiActions.toggleSelected(id)
+    let i = r + delta
+    while (i >= 0 && i < rows.length && rows[i].startsWith('p:')) i += delta // step over phase rows
+    if (i < 0 || i >= rows.length) return
+    gridUiActions.setActive({ row: rows[i], col: active.col })
+    gridUiActions.selectRangeTo(rows[i].slice(2))
+    return
+  }
+  if (mod && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'a') {
+    handled()
+    gridUiActions.selectAll()
+    return
+  }
+  if (e.key === 'Escape' && hasSelection) {
+    handled()
+    gridUiActions.clearSelection()
+    return
+  }
+  if (e.key === 'Delete' && !mod && hasSelection) {
+    handled()
+    deleteTasksWithUndo(selectedTaskIds())
+    return
+  }
 
   // ── Editing ──
   const editor = editorFor(active)
@@ -231,7 +275,8 @@ export function handleGridKeyDown(e: ReactKeyboardEvent) {
   }
   if (isDeleteShortcut(e, mod)) {
     handled()
-    if (kind === 'task') projectActions.deleteTasks([id])
+    if (kind === 'task') deleteTasksWithUndo(targetTaskIds(id))
+    else if (hasSelection) deleteTasksWithUndo(selectedTaskIds())
     return
   }
   if (e.altKey && e.shiftKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {

@@ -221,6 +221,24 @@ export const projectActions = {
     )
   },
 
+  /** Move several tasks (kept in their current order) to the end of a phase, as one undo step. */
+  moveTasksToPhase(taskIds: string[], toPhaseId: string) {
+    if (taskIds.length === 0) return
+    commit(
+      taskIds.length === 1 ? 'Pomeri task' : `Pomeri ${taskIds.length} taskova`,
+      (d) => {
+        const moving = new Set(taskIds)
+        const ordered = d.phaseOrder.flatMap((pid) => d.phases[pid].taskIds.filter((id) => moving.has(id)))
+        for (const pid of d.phaseOrder) {
+          if (pid !== toPhaseId) d.phases[pid].taskIds = d.phases[pid].taskIds.filter((id) => !moving.has(id))
+        }
+        const target = d.phases[toPhaseId].taskIds.filter((id) => !moving.has(id))
+        d.phases[toPhaseId].taskIds = [...target, ...ordered]
+      },
+      { row: `t:${taskIds[0]}`, col: 'name' },
+    )
+  },
+
   updateTask(taskId: string, changes: Partial<Omit<Task, 'id'>>, focusCol: CellRef['col'] = 'name') {
     commit(
       'Izmena taska',

@@ -13,6 +13,7 @@ import {
   ContextMenuTrigger,
 } from '@/components/ui/context-menu'
 import { cn } from '@/lib/utils'
+import { deletePhaseWithUndo, deleteTasksWithUndo, setStatusOf, targetTaskIds } from './bulk'
 import { editText } from './cell-model'
 import type { ColumnKey } from './columns'
 import { moveTaskBy } from './keyboard'
@@ -69,9 +70,14 @@ function insertTaskAt(phaseId: string, index: number) {
 
 function TaskMenu({ taskId }: { taskId: string }) {
   const doc = useProjectStore((s) => s.doc)
+  const inSelection = useGridUi((s) => !!s.selected[taskId])
+  const selectedCount = useGridUi((s) => Object.keys(s.selected).length)
   const task = doc.tasks[taskId]
   const phaseId = phaseOfTask(taskId)
   if (!task || !phaseId) return null
+  // On a selected row, status / move / delete apply to the whole selection.
+  const many = inSelection && selectedCount > 1
+  const suffix = many ? ` (${selectedCount})` : ''
   const ids = doc.phases[phaseId].taskIds
   const index = ids.indexOf(taskId)
   const isFirstOverall = index === 0 && doc.phaseOrder[0] === phaseId
@@ -86,25 +92,25 @@ function TaskMenu({ taskId }: { taskId: string }) {
       <Item onClick={() => selectNewTask(projectActions.duplicateTask(taskId))}>Dupliraj task</Item>
       <ContextMenuSeparator />
       <ContextMenuSub>
-        <SubTrigger>Status</SubTrigger>
+        <SubTrigger>Status{suffix}</SubTrigger>
         <ContextMenuSubContent className={contentClass}>
           {TASK_STATUSES.map((status) => (
-            <Item key={status} onClick={() => projectActions.setStatus([taskId], status)}>
+            <Item key={status} onClick={() => setStatusOf(targetTaskIds(taskId), status)}>
               <StatusBadge status={status} />
-              {task.status === status && <CheckIcon className="ml-auto size-3.5 text-tt-button" />}
+              {!many && task.status === status && <CheckIcon className="ml-auto size-3.5 text-tt-button" />}
             </Item>
           ))}
         </ContextMenuSubContent>
       </ContextMenuSub>
       <ContextMenuSub>
-        <SubTrigger>Premesti u fazu</SubTrigger>
+        <SubTrigger>Premesti u fazu{suffix}</SubTrigger>
         <ContextMenuSubContent className={cn(contentClass, 'max-w-80')}>
           {doc.phaseOrder.map((pid, i) => (
             <Item
               key={pid}
-              disabled={pid === phaseId}
+              disabled={!many && pid === phaseId}
               onClick={() => {
-                projectActions.moveTask(taskId, pid, doc.phases[pid].taskIds.length)
+                projectActions.moveTasksToPhase(targetTaskIds(taskId), pid)
                 if (useGridUi.getState().collapsed[pid]) gridUiActions.setCollapsed(pid, false)
                 gridUiActions.setActive({ row: rowKeyOf.task(taskId), col: 'name' }, { focus: true })
               }}
@@ -122,8 +128,8 @@ function TaskMenu({ taskId }: { taskId: string }) {
         Pomeri dole <Shortcut>Alt+Shift+↓</Shortcut>
       </Item>
       <ContextMenuSeparator />
-      <Item variant="destructive" onClick={() => projectActions.deleteTasks([taskId])}>
-        Obriši task <Shortcut>Ctrl+−</Shortcut>
+      <Item variant="destructive" onClick={() => deleteTasksWithUndo(targetTaskIds(taskId))}>
+        {many ? `Obriši ${selectedCount} taskova` : 'Obriši task'} <Shortcut>{many ? 'Delete' : 'Ctrl+−'}</Shortcut>
       </Item>
     </>
   )
@@ -175,7 +181,7 @@ function PhaseMenu({ phaseId }: { phaseId: string }) {
         Proširi sve faze
       </Item>
       <ContextMenuSeparator />
-      <Item variant="destructive" onClick={() => projectActions.deletePhase(phaseId)}>
+      <Item variant="destructive" onClick={() => deletePhaseWithUndo(phaseId)}>
         Obriši fazu
         <span className="text-[11px] opacity-70">
           ({taskCount} {taskCount === 1 ? 'task' : 'taskova'})

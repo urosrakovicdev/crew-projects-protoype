@@ -1,3 +1,4 @@
+import { CheckIcon, MinusIcon } from 'lucide-react'
 import { memo, useEffect, useMemo, useRef, type MouseEvent, type ReactNode, type RefObject } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import chevronUrl from '@/assets/chevron.svg'
@@ -5,6 +6,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/component
 import { cn } from '@/lib/utils'
 import { editorFor, editText } from './cell-model'
 import { COLUMN_LABELS, ROW_GRID, type ColumnKey } from './columns'
+import { BulkBar, UndoToast } from './bulk-bar'
 import { CellEditor, CellMessage } from './editors'
 import { GridContextMenu } from './grid-context-menu'
 import { handleGridKeyDown, handleUndoRedoKey } from './keyboard'
@@ -88,9 +90,79 @@ function DragHandle() {
   )
 }
 
+// ── Selection checkboxes (in the # column) ─────────────────────────────────
+
+function Checkbox({ state, className }: { state: 'on' | 'off' | 'some'; className?: string }) {
+  return (
+    <span
+      aria-hidden
+      className={cn(
+        'size-4 items-center justify-center rounded-[4px] border-[1.5px]',
+        state === 'off' ? 'border-tt-text-muted bg-white' : 'border-tt-button bg-tt-button text-white',
+        className,
+      )}
+    >
+      {state === 'on' && <CheckIcon className="size-3" strokeWidth={3} />}
+      {state === 'some' && <MinusIcon className="size-3" strokeWidth={3} />}
+    </span>
+  )
+}
+
+/**
+ * The # cell: shows the row number; on hover (or while anything is selected) a checkbox.
+ * Click toggles, Shift+click selects the range from the last clicked row.
+ */
+function SelectCell({
+  label,
+  state,
+  showBox,
+  onSelect,
+  className,
+  title,
+}: {
+  label: ReactNode
+  state: 'on' | 'off' | 'some'
+  showBox: boolean
+  onSelect: (e: MouseEvent) => void
+  className?: string
+  title: string
+}) {
+  return (
+    <div
+      role="gridcell"
+      aria-selected={state === 'on'}
+      title={title}
+      // Keep keyboard focus on the active cell and avoid text selection on Shift+click.
+      onMouseDown={(e) => e.preventDefault()}
+      onClick={onSelect}
+      className={cn(cellBase, 'cursor-pointer justify-center', className)}
+    >
+      <span className={cn(showBox ? 'hidden' : 'group-hover/row:hidden')}>{label}</span>
+      <Checkbox state={state} className={showBox ? 'flex' : 'hidden group-hover/row:flex'} />
+    </div>
+  )
+}
+
+const anySelected = (s: { selected: Record<string, true> }) => Object.keys(s.selected).length > 0
+
 // ── Rows ────────────────────────────────────────────────────────────────────
 
 // Provisional: the header design (Figma node 11270:55009) couldn't be fetched yet.
+function HeaderSelectCell() {
+  const selectedCount = useGridUi((s) => Object.keys(s.selected).length)
+  const total = useProjectStore((s) => Object.keys(s.doc.tasks).length)
+  const state = selectedCount === 0 ? 'off' : selectedCount === total ? 'on' : 'some'
+  return (
+    <SelectCell
+      label="#"
+      state={state}
+      showBox={selectedCount > 0}
+      title={selectedCount ? 'Poništi izbor (Esc)' : 'Izaberi sve (Ctrl+A)'}
+      onSelect={() => (selectedCount ? gridUiActions.clearSelection() : gridUiActions.selectAll())}
+    />
+  )
+}
+
 function HeaderRow() {
   const label = (col: ColumnKey, className?: string) => (
     <div role="columnheader" className={cn(cellBase, 'px-2.5 whitespace-nowrap', className)}>
@@ -102,13 +174,11 @@ function HeaderRow() {
       role="row"
       className={cn(
         ROW_GRID,
-        'sticky top-0 z-20 bg-tt-row text-xs font-bold text-tt-text-muted shadow-[0_1px_0_var(--color-tt-line)]',
+        'group/row sticky top-0 z-20 bg-tt-row text-xs font-bold text-tt-text-muted shadow-[0_1px_0_var(--color-tt-line)]',
       )}
     >
       <div className={cn(cellBase, 'border-r-0')} />
-      <div role="columnheader" className={cn(cellBase, 'justify-center')}>
-        #
-      </div>
+      <HeaderSelectCell />
       {label('name')}
       {label('role')}
       {label('status', 'justify-center')}
@@ -134,7 +204,7 @@ function InsertGap({ phaseId, index }: { phaseId: string; index: number }) {
     gridUiActions.setActive({ row: rowKeyOf.task(id), col: 'name' }, { focus: true })
   }
   return (
-    <div className="group/gap absolute -bottom-[6px] left-0 z-[5] h-3 w-[90px] cursor-pointer" onClick={insert}>
+    <div className="group/gap absolute -bottom-1 left-0 z-[5] h-2 w-[90px] cursor-pointer" onClick={insert}>
       <div className="pointer-events-none absolute top-1/2 left-0 h-0.5 w-[1260px] -translate-y-1/2 bg-tt-button opacity-0 transition-opacity group-hover/gap:opacity-100" />
       <button
         type="button"
@@ -156,7 +226,10 @@ function PhaseRow({ phaseId, phaseNo }: { phaseId: string; phaseNo: string }) {
     useShallow((s) => (s.doc.phases[phaseId]?.taskIds ?? []).map((id) => s.doc.tasks[id]).filter(Boolean)),
   )
   const summary = useMemo(() => summarizeTasks(tasks), [tasks])
+  const selectedInPhase = useGridUi((s) => tasks.filter((t) => s.selected[t.id]).length)
+  const showBox = useGridUi(anySelected)
   if (!phase) return null
+  const selectState = selectedInPhase === 0 ? 'off' : selectedInPhase === tasks.length ? 'on' : 'some'
   const row = rowKeyOf.phase(phaseId)
   const cell = (col: ColumnKey, className: string, children: ReactNode) => (
     <GridCell row={row} col={col} className={cn('scroll-mt-10', className)}>
@@ -166,13 +239,20 @@ function PhaseRow({ phaseId, phaseNo }: { phaseId: string; phaseNo: string }) {
 
   return (
     <div
-      className={cn(ROW_GRID, 'sticky top-10 z-10 bg-tt-phase text-xs font-bold')}
+      className={cn(ROW_GRID, 'group/row sticky top-10 z-10 bg-tt-phase text-xs font-bold')}
       role="row"
       data-row={row}
     >
       <InsertGap phaseId={phaseId} index={0} />
       <DragHandle />
-      <div className={cn(cellBase, 'justify-center text-sm')}>{phaseNo}</div>
+      <SelectCell
+        label={phaseNo}
+        state={selectState}
+        showBox={showBox}
+        className="text-sm"
+        title="Izaberi sve taskove faze (Shift+Space)"
+        onSelect={() => gridUiActions.togglePhaseSelected(phaseId)}
+      />
       {cell(
         'name',
         '',
@@ -223,6 +303,8 @@ const TaskRow = memo(function TaskRow({
   index: number
 }) {
   const task = useProjectStore((s) => s.doc.tasks[taskId])
+  const selected = useGridUi((s) => !!s.selected[taskId])
+  const showBox = useGridUi(anySelected)
   if (!task) return null
   const row = rowKeyOf.task(taskId)
   const cell = (col: ColumnKey, className: string, children: ReactNode) => (
@@ -232,14 +314,28 @@ const TaskRow = memo(function TaskRow({
   )
 
   return (
-    <div className={cn(ROW_GRID, 'relative bg-tt-row text-xs')} role="row" data-row={row}>
+    <div
+      className={cn(ROW_GRID, 'group/row relative text-xs', selected ? 'bg-tt-button/8' : 'bg-tt-row')}
+      role="row"
+      aria-selected={selected}
+      data-row={row}
+    >
       <InsertGap phaseId={phaseId} index={index + 1} />
       <DragHandle />
-      <div className={cn(cellBase, 'justify-center')}>
-        <span>
-          <span className="font-bold">{phaseNo}</span> {pad(index + 1, 3)}
-        </span>
-      </div>
+      <SelectCell
+        label={
+          <>
+            <span className="font-bold">{phaseNo}</span> {pad(index + 1, 3)}
+          </>
+        }
+        state={selected ? 'on' : 'off'}
+        showBox={showBox || selected}
+        title="Izaberi (Shift+klik za opseg, Shift+Space)"
+        onSelect={(e) => {
+          if (e.shiftKey) gridUiActions.selectRangeTo(taskId, { additive: true })
+          else gridUiActions.toggleSelected(taskId)
+        }}
+      />
       {cell(
         'name',
         'px-2.5',
@@ -368,6 +464,8 @@ export function TaskTable() {
       </div>
       <AddPhaseRow />
       <ActiveCellFocus gridRef={gridRef} />
+      <BulkBar />
+      <UndoToast />
     </div>
   )
 }

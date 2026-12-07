@@ -2,7 +2,7 @@
 
 A clickable prototype of the project phase/task table, built so accountants can add, edit and manage a project's tasks as fast as possible. It works like a spreadsheet: keyboard first, few clicks, Excel-style editing and copy/paste, and undo in place of "Are you sure?" dialogs.
 
-The table is built from the Figma design and filled with mock data (8 phases, 136 tasks). Phase totals (status, hours, price, dates) are calculated from the tasks. Changes stay in the browser for now; nothing is saved to a server.
+The table is filled with mock data (8 phases, 136 tasks). Phase totals (status, hours, price, dates) are calculated from the tasks. Changes stay in the browser for now; nothing is saved to a server.
 
 ## Running it
 

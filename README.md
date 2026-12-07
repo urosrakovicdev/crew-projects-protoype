@@ -6,7 +6,7 @@ The table is built from the Figma design and filled with mock data (8 phases, 13
 
 ## Running it
 
-Requires Node.js 20 or newer.
+Requires Node.js 20.19+ or 22.12+.
 
 ```bash
 npm install

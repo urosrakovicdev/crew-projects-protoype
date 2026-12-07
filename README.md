@@ -155,8 +155,3 @@ Works both ways with Excel and Google Sheets.
 - EUR/h and price are calculated, so a paste skips them: a sheet with *Task, Rola, Status, Procena, Datum, Deadline* pastes straight in.
 - Roles and statuses ignore case and accents; statuses also accept *u toku*, *u radu*, *završeno*, *gotovo*, *za uraditi*, *todo*.
 - Values that can't be read are skipped, with a message saying how many. A whole paste is one Ctrl+Z.
-
-## More docs
-
-- [docs/INTERACTIONS.md](docs/INTERACTIONS.md): the same interactions, with test status per item.
-- [docs/STEPS.md](docs/STEPS.md): the build plan and the technical notes for each step.

@@ -112,8 +112,8 @@ The selection is separate from the selected cell: you can keep moving around and
 |---|---|---|
 | Select / unselect a task | Click its row number (it turns into a checkbox on hover), or Shift+Space | ✅ |
 | Select a range | Shift+click another row number, or Shift+↑ / Shift+↓ | ✅ |
-| Select all tasks of a phase | Click the phase number, or Shift+Space on the phase row | ✅ |
-| Select all / clear | Checkbox in the header, Ctrl+A / Esc | ✅ |
+| Select all tasks of a phase | Click the phase number, Shift+Space on the phase row, or Ctrl+A on any row of the phase | ✅ |
+| Select all tasks / clear | Checkbox in the header / Esc | ✅ |
 | Change status of all selected | One click on a status in the floating bar, or right-click a selected row → Status | ✅ |
 | Move all selected to another phase | Floating bar → "Premesti u fazu", or right-click → Premesti u fazu | ✅ |
 | Delete all selected | Delete, the floating bar, or right-click → Obriši | ✅ |

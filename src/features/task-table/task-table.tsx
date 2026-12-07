@@ -172,7 +172,7 @@ function HeaderSelectCell() {
       label="#"
       state={state}
       showBox={selectedCount > 0}
-      title={selectedCount ? 'Poništi izbor (Esc)' : 'Izaberi sve (Ctrl+A)'}
+      title={selectedCount ? 'Poništi izbor (Esc)' : 'Izaberi sve'}
       onSelect={() => (selectedCount ? gridUiActions.clearSelection() : gridUiActions.selectAll())}
     />
   )

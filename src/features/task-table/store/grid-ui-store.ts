@@ -141,6 +141,15 @@ export const gridUiActions = {
     useGridUi.setState({ selected, selectionAnchor: ids[0] ?? null })
   },
 
+  /** Select exactly the tasks of one phase (Ctrl+A), replacing any other selection. */
+  selectPhase(phaseId: string) {
+    const ids = useProjectStore.getState().doc.phases[phaseId]?.taskIds ?? []
+    useGridUi.setState({
+      selected: Object.fromEntries(ids.map((id) => [id, true as const])),
+      selectionAnchor: ids[0] ?? null,
+    })
+  },
+
   selectAll() {
     const { doc } = useProjectStore.getState()
     const ids = doc.phaseOrder.flatMap((pid) => doc.phases[pid].taskIds)

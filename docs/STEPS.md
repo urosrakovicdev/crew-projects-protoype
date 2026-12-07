@@ -65,7 +65,7 @@ Status: ✅ done · 🚧 in progress · ⬜ not started
 
 ## 5. Bulk selection ✅
 - Click the row number to select (it becomes a checkbox on hover); Shift+click for a range; the phase number selects the whole phase; the header checkbox selects all.
-- Keyboard: Shift+Space, Shift+↑/↓, Ctrl+A, Esc, Delete.
+- Keyboard: Shift+Space, Shift+↑/↓, Ctrl+A (tasks of the current phase), Esc, Delete.
 - Floating bar: one-click status, move to phase, delete, clear. (Later: change role, shift dates.)
 - Deleting shows an "Undo" toast instead of a confirmation dialog.
 - **As built:**

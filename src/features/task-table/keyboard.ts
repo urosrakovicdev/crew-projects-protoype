@@ -49,7 +49,7 @@ import {
  *
  * Bulk selection (see bulk-bar.tsx for the floating bar):
  *   Shift+Space        select / unselect the row (on a phase row: all its tasks)
- *   Shift+↑ / Shift+↓  extend the selection        Ctrl+A   select all tasks
+ *   Shift+↑ / Shift+↓  extend the selection        Ctrl+A   select the current phase's tasks
  *   Delete / Ctrl+-    delete the selected tasks   Esc      clear the selection
  *
  * Clipboard (see clipboard.ts): Ctrl+C / Ctrl+V (browser copy/paste events), Ctrl+Shift+V insert rows,
@@ -231,7 +231,8 @@ export function handleGridKeyDown(e: ReactKeyboardEvent) {
   }
   if (mod && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'a') {
     handled()
-    gridUiActions.selectAll()
+    const phaseId = kind === 'phase' ? id : phaseOfTask(id)
+    if (phaseId) gridUiActions.selectPhase(phaseId)
     return
   }
   if (e.key === 'Escape' && hasSelection) {

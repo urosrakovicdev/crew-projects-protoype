@@ -43,7 +43,7 @@ import {
  *
  * Editing (see editors.tsx for keys while editing):
  *   any character      start editing, replacing the value
- *   Enter / F2         edit the current value      Backspace   start editing, empty
+ *   Enter              edit the current value      Backspace   start editing, empty
  *   Delete             clear the cell (task name, role, estimate)
  *   Alt+↑ / Alt+↓      estimate ±15 min             Alt+↓ on a date   open the calendar
  *
@@ -265,7 +265,7 @@ export function handleGridKeyDown(e: ReactKeyboardEvent) {
     else gridUiActions.showHint(active, 'Ovo polje se računa automatski')
     return
   }
-  if ((e.key === 'Enter' || e.key === 'F2') && !mod && !e.altKey) {
+  if (e.key === 'Enter' && !mod && !e.altKey) {
     handled()
     if (editor) gridUiActions.startEdit(active, editText(active), 'edit')
     return

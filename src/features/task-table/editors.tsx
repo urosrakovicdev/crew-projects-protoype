@@ -229,7 +229,7 @@ function ComboEditor({
   renderItem?: (item: string) => ReactNode
 }) {
   const current = editText(cell)
-  // Typing starts filtering right away; Enter/F2 shows the whole list.
+  // Typing starts filtering right away; Enter shows the whole list.
   const [query, setQuery] = useState(mode === 'replace' ? seed : '')
   const [open, setOpen] = useState(true)
   const [error, setError] = useState<string | null>(null)

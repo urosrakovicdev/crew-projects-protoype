@@ -37,7 +37,7 @@ Status: ✅ done · 🚧 in progress · ⬜ not started
 - See `INTERACTIONS.md` for the full key list.
 
 ## 3. Inline editing ✅
-- Typing on a selected cell starts editing (replaces the value, like Excel); Enter/F2 edits the existing value.
+- Typing on a selected cell starts editing (replaces the value, like Excel); Enter edits the existing value.
 - Enter saves and moves down, Tab saves and moves right, Esc cancels. Enter on the last task of a phase adds a new task.
 - **Role and status:** autocomplete dropdown filtered as you type (Base UI Combobox). Picking a role sets EUR/h and price.
 - **Time:** 15-minute steps. `2` → 02:00, `1,5` → 01:30, `1:30`/`1h30`/`90m` → 01:30, `2:13` → **02:15** (rounded), plain number = hours, empty or `-` = no estimate. Alt+↑/↓ = ±15 min.

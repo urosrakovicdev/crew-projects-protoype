@@ -28,7 +28,7 @@ The table works like a spreadsheet: one cell is always selected (purple outline)
 | Collapse / expand a phase | Click the ⌄ arrow, or ← / → on the phase name | ✅ |
 | Add a phase | "+ Nova faza" button | ✅ |
 | Phase totals update automatically | Status, hours, price, dates are calculated from tasks | ✅ |
-| Rename a phase | Type on the phase name, or F2 | ✅ |
+| Rename a phase | Type on the phase name, or Enter | ✅ |
 | Phase menu: add task at start/end, rename, insert phase above/below, collapse/expand this or all phases, delete phase (with its tasks) | Right-click the phase, or Ctrl+. / Shift+F10 on it | ✅ |
 | Undo deleting a whole phase | Ctrl+Z brings back the phase and all its tasks | ✅ |
 
@@ -55,11 +55,11 @@ The table works like a spreadsheet: one cell is always selected (purple outline)
 | Action | How | Status |
 |---|---|---|
 | Start editing, replacing the value | Just start typing on a selected cell | ✅ |
-| Edit the existing value | Enter, F2 or double-click | ✅ |
+| Edit the existing value | Enter or double-click | ✅ |
 | Start editing with an empty cell | Backspace | ✅ |
 | Save and move down / up | Enter / Shift+Enter | ✅ |
 | Save and move right / left | Tab / Shift+Tab | ✅ |
-| Save and move with arrows | Arrows, when editing started by typing (like Excel). After Enter/F2 the arrows move the text cursor instead | ✅ |
+| Save and move with arrows | Arrows, when editing started by typing (like Excel). After Enter or double-click the arrows move the text cursor instead | ✅ |
 | Cancel | Esc | ✅ |
 | Save by clicking elsewhere | Click another cell (an invalid value is reverted, with a message) | ✅ |
 | Clear a cell | Delete (task name, role, estimate) | ✅ |
@@ -73,7 +73,7 @@ The table works like a spreadsheet: one cell is always selected (purple outline)
 | Open the filtered list | Start typing, e.g. `gra` → Graphic Designer, `i` → IN PROGRESS | ✅ |
 | Pick the first match | Enter (saves, moves down) or Tab (saves, moves right) | ✅ |
 | Choose another match | ↑ ↓, then Enter, or click | ✅ |
-| See the whole list | Enter, F2 or double-click (current value has a ✓) | ✅ |
+| See the whole list | Enter or double-click (current value has a ✓) | ✅ |
 | Type without accents | `dobavljac` finds Dobavljač | ✅ |
 | Rate follows the role | Picking a role fills EUR/h and price; external roles (Dobavljač, Klijent…) have none | ✅ |
 

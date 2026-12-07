@@ -19,7 +19,7 @@ interface GridUiState {
   collapsed: Record<string, boolean>
   /** Move DOM focus to the active cell even if focus is currently outside the table. */
   forceFocus: boolean
-  /** The cell being edited. 'replace' = started by typing (arrows save and move, like Excel); 'edit' = Enter/F2/double-click (arrows move the caret). */
+  /** The cell being edited. 'replace' = started by typing (arrows save and move, like Excel); 'edit' = Enter/double-click (arrows move the caret). */
   editing: { cell: CellRef; seed: string; mode: 'replace' | 'edit' } | null
   /** Short message shown under a cell, e.g. 'Zaokruženo na 02:15'. */
   hint: { cell: CellRef; message: string; tone: 'info' | 'error' } | null

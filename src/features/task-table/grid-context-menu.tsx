@@ -154,7 +154,7 @@ function PhaseMenu({ phaseId }: { phaseId: string }) {
       </Item>
       <Item onClick={() => insertTaskAt(phaseId, taskCount)}>Dodaj task na kraj</Item>
       <Item onClick={() => gridUiActions.startEdit(cell, editText(cell), 'edit')}>
-        Preimenuj fazu <Shortcut>F2</Shortcut>
+        Preimenuj fazu <Shortcut>Enter</Shortcut>
       </Item>
       <ContextMenuSeparator />
       <Item

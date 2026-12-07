@@ -43,7 +43,7 @@ export function editableDate(iso: string) {
   return `${Number(d)}.${Number(m)}.${y}`
 }
 
-/** The cell's current value as text, used when editing with Enter / F2. */
+/** The cell's current value as text, used when editing with Enter or double-click. */
 export function editText(cell: CellRef): string {
   const { kind, id } = parseRowKey(cell.row)
   if (kind === 'phase') return useProjectStore.getState().doc.phases[id]?.name ?? ''

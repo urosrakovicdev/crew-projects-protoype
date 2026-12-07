@@ -124,7 +124,7 @@ function Checkbox({ state, className }: { state: 'on' | 'off' | 'some'; classNam
 }
 
 /**
- * The # cell: shows the row number; on hover (or while anything is selected) a checkbox.
+ * The # cell: shows the row number; a checkbox while the mouse is over this cell (or while anything is selected).
  * Click toggles, Shift+click selects the range from the last clicked row.
  */
 function SelectCell({
@@ -150,10 +150,10 @@ function SelectCell({
       // Keep keyboard focus on the active cell and avoid text selection on Shift+click.
       onMouseDown={(e) => e.preventDefault()}
       onClick={onSelect}
-      className={cn(cellBase, 'cursor-pointer justify-center', className)}
+      className={cn(cellBase, 'group/select cursor-pointer justify-center', className)}
     >
-      <span className={cn(showBox ? 'hidden' : 'group-hover/row:hidden')}>{label}</span>
-      <Checkbox state={state} className={showBox ? 'flex' : 'hidden group-hover/row:flex'} />
+      <span className={cn(showBox ? 'hidden' : 'group-hover/select:hidden')}>{label}</span>
+      <Checkbox state={state} className={showBox ? 'flex' : 'hidden group-hover/select:flex'} />
     </div>
   )
 }

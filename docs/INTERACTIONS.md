@@ -59,7 +59,7 @@ The table works like a spreadsheet: one cell is always selected (purple outline)
 | Start editing with an empty cell | Backspace | ✅ |
 | Save and move down / up | Enter / Shift+Enter | ✅ |
 | Save and move right / left | Tab / Shift+Tab | ✅ |
-| Save and move with arrows | Arrows, when editing started by typing (like Excel). After Enter or double-click the arrows move the text cursor instead | ✅ |
+| Save and move with arrows | If you started editing by typing, the arrow keys save and move to the next cell (as in Excel). If you opened the cell with Enter or double-click, the arrow keys move inside the text instead | ✅ |
 | Cancel | Esc | ✅ |
 | Save by clicking elsewhere | Click another cell (an invalid value is reverted, with a message) | ✅ |
 | Clear a cell | Delete (task name, role, estimate) | ✅ |

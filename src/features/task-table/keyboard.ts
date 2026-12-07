@@ -37,6 +37,9 @@ import {
  *   Ctrl+Shift+= or Ctrl+Alt+=   insert a task below (on a phase row: as the phase's first task)
  *   Ctrl+- or Ctrl+Alt+-         delete the task
  *   Ctrl+Z / Ctrl+Y / Ctrl+Shift+Z   undo / redo  (also handled outside the table, see useGlobalUndoRedo)
+ *   Ctrl+. or Shift+F10          open the row's menu (the Menu key also works, natively)
+ *
+ * Ctrl also means Cmd on Mac throughout.
  *
  * Editing (see editors.tsx for keys while editing):
  *   any character      start editing, replacing the value
@@ -102,6 +105,23 @@ function isInsertShortcut(e: ReactKeyboardEvent, mod: boolean) {
 function isDeleteShortcut(e: ReactKeyboardEvent, mod: boolean) {
   if (!mod || e.shiftKey) return false
   return e.key === '-' || e.code === 'Minus' || e.code === 'NumpadSubtract'
+}
+
+/** Ctrl+. (Cmd+. on Mac), or Shift+F10: open the row's menu. Most keyboards have no Menu key. */
+function isMenuShortcut(e: ReactKeyboardEvent, mod: boolean) {
+  if (mod && !e.shiftKey && !e.altKey) return e.key === '.' || e.code === 'Period'
+  return e.key === 'F10' && e.shiftKey && !mod && !e.altKey
+}
+
+/** Open the right-click menu for a cell, as if it had been right-clicked at its bottom-left corner. */
+function openMenuAt(cell: CellRef) {
+  const rowEl = document.querySelector<HTMLElement>(`[data-row="${CSS.escape(cell.row)}"]`)
+  const el = rowEl?.querySelector<HTMLElement>(`[data-col="${CSS.escape(cell.col)}"]`) ?? rowEl
+  if (!el) return
+  const rect = el.getBoundingClientRect()
+  el.dispatchEvent(
+    new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2, clientX: rect.left, clientY: rect.bottom }),
+  )
 }
 
 export function moveTaskBy(taskId: string, delta: -1 | 1) {
@@ -297,6 +317,11 @@ export function handleGridKeyDown(e: ReactKeyboardEvent) {
   if (e.altKey && e.shiftKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
     handled()
     if (kind === 'task') moveTaskBy(id, e.key === 'ArrowUp' ? -1 : 1)
+    return
+  }
+  if (isMenuShortcut(e, mod)) {
+    handled() // (also stops Windows' own Shift+F10 menu event, so the menu opens once)
+    openMenuAt(active)
     return
   }
 

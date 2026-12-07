@@ -57,7 +57,7 @@ Status: ✅ done · 🚧 in progress · ⬜ not started
 - Hover the line between two rows → ➕ to insert there.
 - **As built:**
   - One shared menu for the whole table (`grid-context-menu.tsx`, shadcn ContextMenu on Base UI), filled in for the row that was right-clicked. Rows carry `data-row` / `data-col` so the menu knows the target.
-  - Right-click also selects that cell; when the menu closes, focus goes back to it. Shift+F10 / Menu key opens it from the keyboard.
+  - Right-click also selects that cell; when the menu closes, focus goes back to it. Ctrl+. (Cmd+. on Mac) or Shift+F10 opens it from the keyboard (the Menu key too, where there is one).
   - While editing a cell, the browser's own menu is shown (copy/paste in the input).
   - Shortcuts are shown next to menu items, so the menu also teaches the keyboard.
   - No confirmation dialog for deleting a phase: the item shows how many tasks go with it, and Ctrl+Z restores everything in one step.

@@ -29,7 +29,7 @@ The table works like a spreadsheet: one cell is always selected (purple outline)
 | Add a phase | "+ Nova faza" button | ✅ |
 | Phase totals update automatically | Status, hours, price, dates are calculated from tasks | ✅ |
 | Rename a phase | Type on the phase name, or F2 | ✅ |
-| Phase menu: add task at start/end, rename, insert phase above/below, collapse/expand this or all phases, delete phase (with its tasks) | Right-click the phase, or Shift+F10 / Menu key on it | ✅ |
+| Phase menu: add task at start/end, rename, insert phase above/below, collapse/expand this or all phases, delete phase (with its tasks) | Right-click the phase, or Ctrl+. / Shift+F10 on it | ✅ |
 | Undo deleting a whole phase | Ctrl+Z brings back the phase and all its tasks | ✅ |
 
 ## Tasks
@@ -41,7 +41,7 @@ The table works like a spreadsheet: one cell is always selected (purple outline)
 | Delete a task | Ctrl+− | ✅ |
 | Move a task up / down | Alt+Shift+↑ / ↓ (continues into the next phase at the edges) | ✅ |
 | Insert between two rows with the mouse | Hover the line between rows in the left gutter (≡ / # columns) → ➕, click | ✅ |
-| Task menu: insert above/below, duplicate, status ▸, move to phase ▸, move up/down, delete | Right-click the task, or Shift+F10 / Menu key on the selected cell | ✅ |
+| Task menu: insert above/below, duplicate, status ▸, move to phase ▸, move up/down, delete | Right-click the task, or Ctrl+. / Shift+F10 on the selected cell | ✅ |
 | Use the menu from the keyboard | ↑ ↓ to choose, → opens a submenu, Enter runs it, Esc closes (focus returns to the cell) | ✅ |
 | Reorder by dragging (also between phases) | Drag the ≡ handle; a purple line shows where it will land | ✅ |
 | Drag several tasks at once | Select them, then drag any selected row's ≡ | ✅ |

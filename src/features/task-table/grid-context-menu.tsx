@@ -31,7 +31,8 @@ import { TASK_STATUSES } from './types'
 
 /*
  * Right-click menu for the whole table: one menu instance, filled in for the row that was clicked.
- * Also opens from the keyboard with the Menu key or Shift+F10 on the selected cell.
+ * Also opens from the keyboard on the selected cell: Ctrl+. / Cmd+. or Shift+F10 (see keyboard.ts),
+ * or the Menu key where the keyboard has one.
  * While a cell is being edited the browser's own menu is shown (copy / paste).
  */
 
